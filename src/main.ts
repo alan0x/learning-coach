@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { clipped, holdSecret, withoutSecrets } from "./secrets.js";
-import { transportFacts } from "./transport-facts.js";
+import { isNetworkError, transportFacts, withoutNetworkDetails } from "./transport-facts.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
 import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -2997,6 +2997,9 @@ function partialOutputPath(input: ToolInput, part: number): string {
   return path;
 }
 
+// The text of an error for a trace line, a tool result or a wrapped error. A connection, DNS, TLS, proxy or socket
+// error (`isNetworkError`) has its addresses, host names, URLs and credentials replaced before anything else sees the
+// text; its class, cause code and what failed stay. Other errors (validation, model output) are kept as they are.
 function safeError(error: unknown): string {
   if (error instanceof Error) {
     const cause = error.cause && typeof error.cause === "object"
@@ -3004,11 +3007,12 @@ function safeError(error: unknown): string {
       : undefined;
     const causeMessage = typeof cause?.message === "string" ? cause.message : undefined;
     const causeCode = typeof cause?.code === "string" ? cause.code : undefined;
-    return clipped([
+    const text = [
       error.message,
       causeCode ? `cause=${causeCode}` : "",
       causeMessage && causeMessage !== error.message ? causeMessage : "",
-    ].filter(Boolean).join(": "), MAX_ERROR_BODY_LENGTH);
+    ].filter(Boolean).join(": ");
+    return clipped(isNetworkError(error) ? withoutNetworkDetails(text) : text, MAX_ERROR_BODY_LENGTH);
   }
   return clipped(String(error), MAX_ERROR_BODY_LENGTH);
 }

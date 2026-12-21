@@ -3303,8 +3303,8 @@ var require_utils = __commonJS({
     var HOST_DELIMS = { "@": "%40", "/": "%2F", "?": "%3F", "#": "%23", ":": "%3A" };
     var HOST_DELIM_RE = /[@/?#:]/g;
     var HOST_DELIM_NO_COLON_RE = /[@/?#]/g;
-    function reescapeHostDelimiters(host, isIP) {
-      const re = isIP ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
+    function reescapeHostDelimiters(host, isIP2) {
+      const re = isIP2 ? HOST_DELIM_NO_COLON_RE : HOST_DELIM_RE;
       re.lastIndex = 0;
       return host.replace(re, (ch) => HOST_DELIMS[ch]);
     }
@@ -3793,7 +3793,7 @@ var require_fast_uri = __commonJS({
         fragment: void 0
       };
       let malformedAuthorityOrPort = false;
-      let isIP = false;
+      let isIP2 = false;
       if (options.reference === "suffix") {
         if (options.scheme) {
           uri = options.scheme + ":" + uri;
@@ -3842,9 +3842,9 @@ var require_fast_uri = __commonJS({
           if (ipv4result === false) {
             const ipv6result = normalizeIPv6(parsed.host);
             parsed.host = ipv6result.host.toLowerCase();
-            isIP = ipv6result.isIPV6;
+            isIP2 = ipv6result.isIPV6;
           } else {
-            isIP = true;
+            isIP2 = true;
           }
         }
         if (parsed.scheme === void 0 && parsed.userinfo === void 0 && parsed.host === void 0 && parsed.port === void 0 && parsed.query === void 0 && !parsed.path) {
@@ -3861,7 +3861,7 @@ var require_fast_uri = __commonJS({
         }
         const schemeHandler = getSchemeHandler(options.scheme || parsed.scheme);
         if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport)) {
-          if (parsed.host && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
+          if (parsed.host && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP2 === false && nonSimpleDomain(parsed.host)) {
             try {
               parsed.host = new URL("http://" + parsed.host).hostname;
             } catch (e) {
@@ -3875,7 +3875,7 @@ var require_fast_uri = __commonJS({
               parsed.scheme = unescape(parsed.scheme);
             }
             if (parsed.host !== void 0) {
-              parsed.host = reescapeHostDelimiters(unescape(parsed.host), isIP);
+              parsed.host = reescapeHostDelimiters(unescape(parsed.host), isIP2);
             }
           }
           if (parsed.path) {
@@ -7197,9 +7197,14 @@ function clipped(text3, length) {
 }
 
 // src/transport-facts.ts
-var SAFE_TOKEN = /^[A-Za-z0-9_.:-]{1,64}$/u;
-function safeToken(value) {
-  return typeof value === "string" && SAFE_TOKEN.test(value) ? value : void 0;
+import { isIP } from "node:net";
+var SAFE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/u;
+var SAFE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/u;
+function safeName(value) {
+  return typeof value === "string" && SAFE_NAME.test(value) ? value : void 0;
+}
+function safeCode(value) {
+  return typeof value === "string" && SAFE_CODE.test(value) ? value : void 0;
 }
 function count(value) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : void 0;
@@ -7232,10 +7237,10 @@ function transportFacts(error) {
   if (!(error instanceof Error)) return { error_name: "non_error" };
   const cause = error.cause && typeof error.cause === "object" ? error.cause : void 0;
   const socket = cause?.socket && typeof cause.socket === "object" ? cause.socket : void 0;
-  const facts34 = { error_name: safeToken(error.name) ?? "Error" };
-  const causeName = safeToken(cause?.name);
+  const facts34 = { error_name: safeName(error.name) ?? "Error" };
+  const causeName = safeName(cause?.name);
   if (causeName) facts34.cause_name = causeName;
-  const causeCode = safeToken(cause?.code);
+  const causeCode = safeCode(cause?.code);
   if (causeCode) facts34.cause_code = causeCode;
   if (socket) {
     const written2 = count(socket.bytesWritten);
@@ -7243,10 +7248,35 @@ function transportFacts(error) {
     if (written2 !== void 0) facts34.socket_bytes_written_total = written2;
     if (read8 !== void 0) facts34.socket_bytes_read_total = read8;
     facts34.peer_class = peerClass(socket.remoteAddress);
-    const family = safeToken(socket.remoteFamily);
-    if (family) facts34.peer_family = family;
+    if (socket.remoteFamily === "IPv4" || socket.remoteFamily === "IPv6") facts34.peer_family = socket.remoteFamily;
   }
   return facts34;
+}
+var NETWORK_CODE = /^(?:E[A-Z]{2,}|EAI_[A-Z]+|UND_ERR_[A-Z_]+|ERR_(?:TLS|SSL|SOCKET|HTTP2|PROXY)_[A-Z0-9_]+|ERR_INVALID_URL|CERT_[A-Z_]+|UNABLE_TO_[A-Z_]+|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|HPE_[A-Z_]+)$/u;
+var NETWORK_NAME = /^(?:SocketError|ConnectTimeoutError|HeadersTimeoutError|BodyTimeoutError|ClientDestroyedError|ClientClosedError|InformationalError|RequestAbortedError|ResponseError|SecureProxyConnectionError)$/u;
+var FETCH_MESSAGE = /^(?:fetch failed|terminated|other side closed|socket hang up)$/u;
+function isNetworkError(error, depth = 0) {
+  if (depth > 4 || !error || typeof error !== "object") return false;
+  const value = error;
+  if (typeof value.code === "string" && NETWORK_CODE.test(value.code)) return true;
+  if (typeof value.syscall === "string") return true;
+  if (typeof value.name === "string" && NETWORK_NAME.test(value.name)) return true;
+  if (error instanceof TypeError && FETCH_MESSAGE.test(error.message)) return true;
+  if (Array.isArray(value.errors) && value.errors.some((inner) => isNetworkError(inner, depth + 1))) return true;
+  return isNetworkError(value.cause, depth + 1);
+}
+function addressLabel(address) {
+  return `[${peerClass(address)} address]`;
+}
+function ipv6Label(token) {
+  const bare = token.replace(/%[\w.-]+$/u, "");
+  if (isIP(bare) !== 6) return void 0;
+  const withoutPort = /^(.*):\d{1,5}$/u.exec(bare)?.[1];
+  const narrower = withoutPort && isIP(withoutPort) === 6 && peerClass(withoutPort) !== "public" ? withoutPort : bare;
+  return addressLabel(narrower);
+}
+function withoutNetworkDetails(text3) {
+  return text3.replace(/\b([a-z][a-z0-9+.-]{1,15}):\/\/[^\s"'<>`]+/giu, (_whole, scheme) => `${scheme}://[url]`).replace(/\b((?:x-goog-)?api[_-]?key|key|token|access_token|password|passwd|pwd|secret|auth|authorization|proxy-authorization)(\s*[=:]\s*)("?)(?:(?:Bearer|Basic|Digest)\s+)?[^\s&"',;]+\3/giu, "$1$2[redacted]").replace(/\b(Bearer|Basic|Digest)\s+[A-Za-z0-9._~+/=-]{4,}/gu, "$1 [redacted]").replace(/(^|[\s(])[^\s:@/()]+:[^\s:@/()]+@/gu, "$1[credentials]@").replace(/\[([0-9A-Fa-f:.]+(?:%[\w.-]+)?)\](?::\d{1,5})?/gu, (whole10, inner) => ipv6Label(inner) ?? whole10).replace(/(?<![\w.:])(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?!\.?\w)/giu, (whole10, address) => isIP(address) === 4 ? addressLabel(address) : whole10).replace(/(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,8}[0-9A-Fa-f]{0,4}(?:%[\w.-]+)?(?![\w:])/gu, (whole10) => ipv6Label(whole10) ?? whole10).replace(/\b(getaddrinfo|getnameinfo|query[A-Za-z]*|lookup)(\s+E[A-Z_]+)\s+[^\s,;)]+/gu, "$1$2 [host]").replace(/(?<![\w.@*-])(?:\*\.)?(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\.?(?::\d{1,5})?(?![\w-])/gu, "[host]").replace(/\blocalhost(?::\d{1,5})?\b/giu, "[loopback address]");
 }
 
 // src/plugin-signal.ts
@@ -26719,11 +26749,12 @@ function safeError(error) {
     const cause = error.cause && typeof error.cause === "object" ? error.cause : void 0;
     const causeMessage = typeof cause?.message === "string" ? cause.message : void 0;
     const causeCode = typeof cause?.code === "string" ? cause.code : void 0;
-    return clipped([
+    const text3 = [
       error.message,
       causeCode ? `cause=${causeCode}` : "",
       causeMessage && causeMessage !== error.message ? causeMessage : ""
-    ].filter(Boolean).join(": "), MAX_ERROR_BODY_LENGTH);
+    ].filter(Boolean).join(": ");
+    return clipped(isNetworkError(error) ? withoutNetworkDetails(text3) : text3, MAX_ERROR_BODY_LENGTH);
   }
   return clipped(String(error), MAX_ERROR_BODY_LENGTH);
 }
