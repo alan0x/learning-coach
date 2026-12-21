@@ -144,7 +144,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "component_set_settled" | "component_set_no_change" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | "practice_not_requested" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "component_set_settled" | "component_set_no_change" | "component_opening_settled" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | "practice_not_requested" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -6114,8 +6114,8 @@ export async function generateLessonPlanWithModel(
     // A mark, link or continued line's highlight left out (OLL 0046), or its label: its own kind.
     const mathAnnotation = /^(mark_|continues_)/u.test(adjustment.reason);
     // A set OLL put back to another value than the one written, or one after which the card draws as before (Phase 3
-    // fidelity fix 3): each its own kind.
-    const setKind = ({ set_left_out: "component_set_left_out", set_reordered: "component_set_reordered", set_settled: "component_set_settled", set_no_change: "component_set_no_change" } as const)[adjustment.reason as "set_left_out"];
+    // fidelity fix 3), or an opening step written at create that OLL opens at another value: each its own kind.
+    const setKind = ({ set_left_out: "component_set_left_out", set_reordered: "component_set_reordered", set_settled: "component_set_settled", set_no_change: "component_set_no_change", opening_settled: "component_opening_settled" } as const)[adjustment.reason as "set_left_out"];
     await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : setKind ?? "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {

@@ -2,7 +2,7 @@ import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { settleBoardMath, settleInlineMath, type MathAdjustment } from "./math-check.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBLiveSets, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBLiveSets, routeBParameterType, ROUTE_B_OPENING_STEP, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LESSON_PLAN_CARD_LIMIT, LessonPlanError, writtenFractionValues, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -716,6 +716,20 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
    *   filled). A value a switch earlier in the moment already re-expressed (a hundred grid's shaded with its unit,
    *   `ROUTE_B_SET_FIRST`) is that switch's, and is not traced.
    */
+  // An opening step written at create that OLL draws at another value (its own settle record, the one source): recorded
+  // like a set's, never refused (cleanup after Phase 3 fidelity fix 3; C22's area model with `cells: 9` opens at 4).
+  // A parameter left out takes OLL's default and is not recorded; another field's settle is the card fitting (0035 §6).
+  const noteOpeningSettled = (sectionIndex: number, actionPath: string, capability: string, written: Record<string, unknown>, card: ComponentCardState) => {
+    const parameter = ROUTE_B_OPENING_STEP[capability as RouteBComponent];
+    if (!parameter || !Object.hasOwn(written, parameter)) return;
+    const asWritten = (record: { from: unknown; to: unknown }, side: "from" | "to") => {
+      const value = record[side] as Record<string, unknown> | undefined;
+      return value && typeof value === "object" && Object.hasOwn(value, parameter) ? value[parameter] : value;
+    };
+    const records = (card.settled ?? []).filter((record) => record.field === parameter && canonicalJson(asWritten(record, "to")) !== canonicalJson(written[parameter]));
+    if (!records.length) return;
+    viewAdjustments.push({ section: sectionIndex, reason: "opening_settled", detail: `${actionPath}.content.parameters.${parameter}: ${capability} written with ${parameter} = ${JSON.stringify(written[parameter])} opens at ${records.map((record) => `${JSON.stringify(asWritten(record, "to"))} (${record.reason})`).join("; ")}` });
+  };
   const noteSetEffect = (sectionIndex: number, actionPath: string, slot: { section: number; item: number }, parameter: string, value: unknown, before: ComponentCardState, after: ComponentCardState, reExpressed = false) => {
     const where = `${actionPath}: ${parameter} = ${JSON.stringify(value)} on the card of section ${slot.section}, item ${slot.item}`;
     const records = (after.settled ?? []).slice(before.settled?.length ?? 0).filter((record) => record.field === parameter);
@@ -971,10 +985,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
               if (!existing && isRouteBCapability(visualContent.capability)) {
+                const card = callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject });
                 componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
-                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability,
-                  card: callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }),
+                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability, card,
                 });
+                noteOpeningSettled(sectionIndex, actionPath, visualContent.capability, (visualContent.parameters ?? {}) as Record<string, unknown>, card);
               }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);

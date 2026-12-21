@@ -59286,6 +59286,17 @@ function compileLessonPlan(value2, options = {}) {
   const reusableVisuals = /* @__PURE__ */ new Map();
   const visualVariables = /* @__PURE__ */ new Map();
   const viewAdjustments = [];
+  const noteOpeningSettled = (sectionIndex, actionPath, capability2, written2, card) => {
+    const parameter = ROUTE_B_OPENING_STEP[capability2];
+    if (!parameter || !Object.hasOwn(written2, parameter)) return;
+    const asWritten2 = (record11, side) => {
+      const value3 = record11[side];
+      return value3 && typeof value3 === "object" && Object.hasOwn(value3, parameter) ? value3[parameter] : value3;
+    };
+    const records = (card.settled ?? []).filter((record11) => record11.field === parameter && canonicalJson(asWritten2(record11, "to")) !== canonicalJson(written2[parameter]));
+    if (!records.length) return;
+    viewAdjustments.push({ section: sectionIndex, reason: "opening_settled", detail: `${actionPath}.content.parameters.${parameter}: ${capability2} written with ${parameter} = ${JSON.stringify(written2[parameter])} opens at ${records.map((record11) => `${JSON.stringify(asWritten2(record11, "to"))} (${record11.reason})`).join("; ")}` });
+  };
   const noteSetEffect = (sectionIndex, actionPath, slot, parameter, value3, before2, after, reExpressed = false) => {
     const where = `${actionPath}: ${parameter} = ${JSON.stringify(value3)} on the card of section ${slot.section}, item ${slot.item}`;
     const records = (after.settled ?? []).slice(before2.settled?.length ?? 0).filter((record11) => record11.field === parameter);
@@ -59475,12 +59486,14 @@ function compileLessonPlan(value2, options = {}) {
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
               if (!existing && isRouteBCapability(visualContent.capability)) {
+                const card = callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} });
                 componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
                   slot: { section: sectionIndex, item: item.reusable_item },
                   alias: visual.whole,
                   capability: visualContent.capability,
-                  card: callComponent({ component: visualContent.capability, args: visualContent.parameters ?? {} })
+                  card
                 });
+                noteOpeningSettled(sectionIndex, actionPath, visualContent.capability, visualContent.parameters ?? {}, card);
               }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
@@ -66390,7 +66403,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   }
   for (const adjustment of compiled.view_adjustments) {
     const mathAnnotation = /^(mark_|continues_)/u.test(adjustment.reason);
-    const setKind = { set_left_out: "component_set_left_out", set_reordered: "component_set_reordered", set_settled: "component_set_settled", set_no_change: "component_set_no_change" }[adjustment.reason];
+    const setKind = { set_left_out: "component_set_left_out", set_reordered: "component_set_reordered", set_settled: "component_set_settled", set_no_change: "component_set_no_change", opening_settled: "component_opening_settled" }[adjustment.reason];
     await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : setKind ?? "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
