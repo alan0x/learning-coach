@@ -17,7 +17,9 @@ function safeName(value: unknown): string | undefined {
   return typeof value === "string" && SAFE_NAME.test(value) ? value : undefined;
 }
 
-function safeCode(value: unknown): string | undefined {
+/** `value` when it is a well-formed error code (upper-case word: ECONNREFUSED, UND_ERR_SOCKET), otherwise undefined.
+ * Every code Coach writes to a trace line or puts in an error message passes through this. */
+export function safeCode(value: unknown): string | undefined {
   return typeof value === "string" && SAFE_CODE.test(value) ? value : undefined;
 }
 
@@ -102,11 +104,15 @@ function addressLabel(address: string): string {
 }
 
 function ipv6Label(token: string): string | undefined {
+  // "::1:443" and "2001:db8::7:50443" are how Node prints an IPv6 peer and its port (a zone may sit before the port).
+  const port = /^(.*?)(?:%[\w.-]+)?:(\d{1,5})$/u.exec(token);
+  const withoutPort = port ? port[1]! : undefined;
   const bare = token.replace(/%[\w.-]+$/u, "");
-  if (isIP(bare) !== 6) return undefined;
-  // "::1:443" is how Node prints an IPv6 peer and its port; class the address without a trailing port when that
-  // reads as a narrower class than the whole token.
-  const withoutPort = /^(.*):\d{1,5}$/u.exec(bare)?.[1];
+  if (isIP(bare) !== 6) {
+    // Not an address as a whole: an address followed by a port (a five-digit port, or a ninth group).
+    return withoutPort && isIP(withoutPort) === 6 ? addressLabel(withoutPort) : undefined;
+  }
+  // Valid as a whole: class the address without a trailing port when that reads as a narrower class.
   const narrower = withoutPort && isIP(withoutPort) === 6 && peerClass(withoutPort) !== "public" ? withoutPort : bare;
   return addressLabel(narrower);
 }
@@ -116,20 +122,21 @@ export function withoutNetworkDetails(text: string): string {
   return text
     // URLs first (they may hold user:password@, a host, a port and ?key=): keep only the scheme.
     .replace(/\b([a-z][a-z0-9+.-]{1,15}):\/\/[^\s"'<>`]+/giu, (_whole, scheme: string) => `${scheme}://[url]`)
-    // Credentials outside a URL.
+    // Credentials outside a URL: key=value and auth-scheme tokens, then the user (and password) before an @; the
+    // host after the @ is then replaced like any other host or address below.
     .replace(/\b((?:x-goog-)?api[_-]?key|key|token|access_token|password|passwd|pwd|secret|auth|authorization|proxy-authorization)(\s*[=:]\s*)("?)(?:(?:Bearer|Basic|Digest)\s+)?[^\s&"',;]+\3/giu, "$1$2[redacted]")
     .replace(/\b(Bearer|Basic|Digest)\s+[A-Za-z0-9._~+/=-]{4,}/gu, "$1 [redacted]")
-    .replace(/(^|[\s(])[^\s:@/()]+:[^\s:@/()]+@/gu, "$1[credentials]@")
+    .replace(/(^|[\s(=,;'"])[^\s@/()=,;'"]+@(?=[\w[])/gu, "$1[credentials]@")
     // Bracketed IPv6, with or without a port: [fe80::1%en0]:7890.
     .replace(/\[([0-9A-Fa-f:.]+(?:%[\w.-]+)?)\](?::\d{1,5})?/gu, (whole, inner: string) => ipv6Label(inner) ?? whole)
     // IPv4, with or without a port; IPv4-mapped IPv6 (::ffff:10.0.0.1) first so the mapped part is not left behind.
     .replace(/(?<![\w.:])(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?!\.?\w)/giu, (whole, address: string) => isIP(address) === 4 ? addressLabel(address) : whole)
     // Bare IPv6 (a port, if Node appended one, goes with it).
-    .replace(/(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,8}[0-9A-Fa-f]{0,4}(?:%[\w.-]+)?(?![\w:])/gu, (whole) => ipv6Label(whole) ?? whole)
+    .replace(/(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,8}[0-9A-Fa-f]{0,4}(?:%[\w.-]+)?(?::\d{1,5})?(?![\w:])/gu, (whole) => ipv6Label(whole) ?? whole)
     // Host names: after a DNS lookup's code, next to a port, in a TLS name check, and localhost.
     .replace(/\b(getaddrinfo|getnameinfo|query[A-Za-z]*|lookup)(\s+E[A-Z_]+)\s+[^\s,;)]+/gu, "$1$2 [host]")
     // Any dotted host name, with or without a port: in a network error's text these are peers, proxies or the names
     // a TLS certificate was checked against (this runs only on network errors; see isNetworkError).
-    .replace(/(?<![\w.@*-])(?:\*\.)?(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\.?(?::\d{1,5})?(?![\w-])/gu, "[host]")
+    .replace(/(?<![\w.*-])(?:\*\.)?(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}\.?(?::\d{1,5})?(?![\w-])/gu, "[host]")
     .replace(/\blocalhost(?::\d{1,5})?\b/giu, "[loopback address]");
 }

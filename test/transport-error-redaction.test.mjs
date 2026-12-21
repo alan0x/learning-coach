@@ -12,7 +12,7 @@ const { withoutNetworkDetails, isNetworkError, transportFacts } = await import(`
 
 // Anything that must never reach a trace: dotted quads, IPv6 groups, ports after an address or host, URLs with a host,
 // the synthetic credentials and host names used here.
-const LEAK = /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-f]{1,4}::|::[0-9a-f]{1,4}|:\/\/(?!\[url\])|s3cr3t|SYNTHETIC-KEY|synthetic\.token|\.example\b|\.test\b|\.internal\b|localhost|:7890|:8443|:1080/iu;
+const LEAK = /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-f]{1,4}::|::[0-9a-f]{1,4}|:\/\/(?!\[url\])|s3cr3t|SYNTHETIC-KEY|synthetic\.token|\.example\b|\.test\b|\.internal\b|localhost|:7890|:8443|:1080|50443|65000|\buser[:@]/iu;
 
 const CASES = [
   ["fetch failed: cause=ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:52811", "fetch failed: cause=ECONNREFUSED: connect ECONNREFUSED [loopback address]"],
@@ -35,6 +35,16 @@ const CASES = [
   ["key=SYNTHETIC-KEY-0000&alt=sse", "key=[redacted]&alt=sse"],
   ["Hostname/IP does not match certificate's altnames: Host: edge.internal.example. is not in the cert's altnames: DNS:*.example.test", "Hostname/IP does not match certificate's altnames: Host: [host] is not in the cert's altnames: DNS:[host]"],
   ["connect ECONNREFUSED localhost:5203", "connect ECONNREFUSED [loopback address]"],
+  // Review 2026-12-20: unbracketed IPv6 with a five-digit port (or a port after all eight groups), and credentials
+  // before a host name or address.
+  ["connect ECONNREFUSED 2001:db8::7:50443", "connect ECONNREFUSED [public address]"],
+  ["connect ECONNREFUSED fd12:3456::1:65000", "connect ECONNREFUSED [private address]"],
+  ["connect ETIMEDOUT fe80::1%en0:50443", "connect ETIMEDOUT [link_local address]"],
+  ["connect ECONNREFUSED 2001:db8:0:0:0:0:0:7:443", "connect ECONNREFUSED [public address]"],
+  ["proxy user:s3cr3t@proxy.corp.internal:7890 refused the tunnel", "proxy [credentials]@[host] refused the tunnel"],
+  ["proxy=user:s3cr3t@proxy.corp.internal:7890", "proxy=[credentials]@[host]"],
+  ["tunnel via user@edge.example.test:8443 closed", "tunnel via [credentials]@[host] closed"],
+  ["proxy user:s3cr3t@[fd00::5]:7890 refused", "proxy [credentials]@[private address] refused"],
   // What must stay: class, code and the words that say what failed.
   ["fetch failed: cause=UND_ERR_SOCKET: other side closed", "fetch failed: cause=UND_ERR_SOCKET: other side closed"],
   ["terminated: cause=UND_ERR_SOCKET: other side closed", "terminated: cause=UND_ERR_SOCKET: other side closed"],
@@ -143,4 +153,45 @@ test("synthetic DNS, proxy, IPv6 and nested failures: redacted in trace and surf
     }
     assert.doesNotMatch(JSON.stringify(events()), LEAK, code);
   }
+});
+
+// Review 2026-12-20: a cause code that is not a well-formed code (an address, a host:port, lower case, spaces) is
+// omitted from every output, transport_code and the surfaced message included, as from the structured cause_code.
+test("unsafe cause codes are omitted from transport_code, cause_code, the trace text and the surfaced error", async (t) => {
+  const unsafe = ["10.20.30.40:7890", "proxy.corp.internal:7890", "econnrefused 127.0.0.1", "ECONNREFUSED 10.20.30.40", "2001:db8::7:50443", "user:s3cr3t@proxy.corp.internal"];
+  for (const code of unsafe) {
+    const events = capture(t);
+    let calls = 0;
+    const cause = Object.assign(new Error("connect ECONNREFUSED 10.20.30.40:7890"), { code, syscall: "connect" });
+    t.mock.method(globalThis, "fetch", async () => { calls += 1; throw new TypeError("fetch failed", { cause }); });
+    let thrown;
+    await withEnv({ ...ENV, GEMINI_BASE_URL: "http://127.0.0.1:9", OLL_MODEL_REQUEST_ATTEMPTS: "2" }, async () => {
+      thrown = await callStructuredModel(await createStructuredModelClient(), request()).then(() => undefined, (e) => e);
+    });
+    t.mock.restoreAll();
+    assert.equal(thrown?.code, "GEMINI_TRANSPORT_FAILED", code);
+    assert.equal(calls, 2, `${code}: Coach's own retry unchanged`);
+    const lines = events().filter((e) => e.stage === "model-transport");
+    assert.deepEqual(lines.map((e) => e.status), ["retrying", "failed"], code);
+    for (const line of lines) {
+      assert.equal(line.transport_code, undefined, code);
+      assert.equal(line.cause_code, undefined, code);
+      assert.doesNotMatch(line.error, /cause=/u, code);
+    }
+    assert.equal(thrown.message, "Gemini API lesson-plan-section transport failed: fetch failed: connect ECONNREFUSED [private address]", code);
+    assert.doesNotMatch(JSON.stringify(events()), LEAK, code);
+    assert.ok(!JSON.stringify(events()).includes(code), code);
+  }
+  // A well-formed code is still reported in all three places.
+  const events = capture(t);
+  t.mock.method(globalThis, "fetch", async () => { throw new TypeError("fetch failed", { cause: Object.assign(new Error("connect ECONNREFUSED 10.20.30.40:7890"), { code: "ECONNREFUSED", syscall: "connect" }) }); });
+  let thrown;
+  await withEnv({ ...ENV, GEMINI_BASE_URL: "http://127.0.0.1:9", OLL_MODEL_REQUEST_ATTEMPTS: "1" }, async () => {
+    thrown = await callStructuredModel(await createStructuredModelClient(), request()).then(() => undefined, (e) => e);
+  });
+  t.mock.restoreAll();
+  const line = events().find((e) => e.stage === "model-transport");
+  assert.equal(line.transport_code, "ECONNREFUSED");
+  assert.equal(line.cause_code, "ECONNREFUSED");
+  assert.equal(thrown.message, "Gemini API lesson-plan-section transport failed (ECONNREFUSED): fetch failed: cause=ECONNREFUSED: connect ECONNREFUSED [private address]");
 });

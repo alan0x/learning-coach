@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { clipped, holdSecret, withoutSecrets } from "./secrets.js";
-import { isNetworkError, transportFacts, withoutNetworkDetails } from "./transport-facts.js";
+import { isNetworkError, safeCode, transportFacts, withoutNetworkDetails } from "./transport-facts.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
 import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -2113,7 +2113,8 @@ export async function callStructuredModel(
         const cause = error instanceof Error && error.cause && typeof error.cause === "object"
           ? error.cause as Record<string, unknown>
           : undefined;
-        const transportCode = typeof cause?.code === "string" ? cause.code : undefined;
+        // The same code check as the structured facts (safeCode): a code that is not an upper-case word is omitted.
+        const transportCode = safeCode(cause?.code);
         const canRetry = !cancelled && !timeoutError
           && requestAttempt < client.requestAttempts;
         const attemptFacts = {
@@ -3000,13 +3001,14 @@ function partialOutputPath(input: ToolInput, part: number): string {
 // The text of an error for a trace line, a tool result or a wrapped error. A connection, DNS, TLS, proxy or socket
 // error (`isNetworkError`) has its addresses, host names, URLs and credentials replaced before anything else sees the
 // text; its class, cause code and what failed stay. Other errors (validation, model output) are kept as they are.
+// The cause code is included only when it is a well-formed code (safeCode), whatever kind of error it came from.
 function safeError(error: unknown): string {
   if (error instanceof Error) {
     const cause = error.cause && typeof error.cause === "object"
       ? error.cause as Record<string, unknown>
       : undefined;
     const causeMessage = typeof cause?.message === "string" ? cause.message : undefined;
-    const causeCode = typeof cause?.code === "string" ? cause.code : undefined;
+    const causeCode = safeCode(cause?.code);
     const text = [
       error.message,
       causeCode ? `cause=${causeCode}` : "",
