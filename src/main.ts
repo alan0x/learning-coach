@@ -21,6 +21,8 @@ import {
 import { routeSelectionPlot } from "./selection-plot-routing.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
+import { PHASE3_HELIUM_PRESET_ID, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
+export { PHASE3_HELIUM_MODEL, PHASE3_TEACHING_PARAGRAPH, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
@@ -356,6 +358,7 @@ function parseThinkingLevel(value: string | undefined, label: string): ThinkingL
 
 function configuredThinkingLevel(
   label: StructuredModelRequest["label"],
+  model?: string,
 ): ThinkingLevel | undefined {
   const environmentName = label === "lesson-plan-bootstrap" || label === "lesson-plan-outline"
     ? "OLL_TASK_THINKING_LEVEL"
@@ -369,6 +372,8 @@ function configuredThinkingLevel(
   const safeDefault: ThinkingLevel = "LOW";
   return parseThinkingLevel(process.env[environmentName], environmentName)
     ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL")
+    // A model preset (src/model-presets.ts) only where no environment setting decides; none for most models.
+    ?? presetThinkingLevel(model, label)
     ?? safeDefault;
 }
 
@@ -957,7 +962,12 @@ function structuredModelRequestBody(
     inlineData: { mimeType: request.media.mimeType, data: request.media.data },
   });
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: request.systemPrompt }, { text: COMPACT_JSON_INSTRUCTION }] },
+    systemInstruction: { parts: [
+      { text: request.systemPrompt },
+      // A model preset's teaching text (src/model-presets.ts); none for most models, so their parts are unchanged.
+      ...presetSystemTexts(client.model, request.lessonPlanPart).map((text) => ({ text })),
+      { text: COMPACT_JSON_INSTRUCTION },
+    ] },
     contents: [{ role: "user", parts: userParts }],
     generationConfig: {
       temperature: 0,
@@ -1821,7 +1831,7 @@ async function callStreamingBootstrapModel(
 ): Promise<string> {
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label);
+  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema
@@ -1845,6 +1855,8 @@ async function callStreamingBootstrapModel(
     transport: "stream",
     ...(provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {}),
     thinking_level: thinkingLevel ?? "UNSPECIFIED",
+    ...(client.provider !== "openai-compatible" && (presetSystemTexts(client.model, request.lessonPlanPart).length > 0 || presetThinkingLevel(client.model, request.label))
+      ? { model_preset: PHASE3_HELIUM_PRESET_ID } : {}),
     schema_sha256: diagnostics.sha256,
     schema_bytes: diagnostics.bytes,
     prompt_bytes: Buffer.byteLength(request.prompt),
@@ -2057,7 +2069,7 @@ export async function callStructuredModel(
   }
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label);
+  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const requestBody = structuredModelRequestBody(client, request, thinkingLevel);
@@ -2074,6 +2086,8 @@ export async function callStructuredModel(
     model: client.model,
     ...(provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {}),
     thinking_level: thinkingLevel ?? "UNSPECIFIED",
+    ...(client.provider !== "openai-compatible" && (presetSystemTexts(client.model, request.lessonPlanPart).length > 0 || presetThinkingLevel(client.model, request.label))
+      ? { model_preset: PHASE3_HELIUM_PRESET_ID } : {}),
     schema_sha256: diagnostics.sha256,
     schema_bytes: diagnostics.bytes,
     prompt_bytes: Buffer.byteLength(request.prompt),

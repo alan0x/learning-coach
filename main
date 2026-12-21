@@ -24207,6 +24207,20 @@ async function submitTopicAnalysis(input, body2, fetcher = fetch) {
   return { recorded: response.ok && payload.recorded === true, status: response.status, ...typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {} };
 }
 
+// src/model-presets.ts
+var PHASE3_HELIUM_MODEL = "gemini-helium";
+var PHASE3_TEACHING_PARAGRAPH = "\u5148\u5224\u65AD\u5B66\u751F\u6700\u53EF\u80FD\u5361\u5728\u54EA\u4E00\u6B65\uFF0C\u4ECE\u9898\u76EE\u91CC\u80FD\u76F4\u63A5\u89C2\u5BDF\u5230\u7684\u4E8B\u5B9E\u6216\u4E00\u4E2A\u7B80\u5355\u4F8B\u5B50\u51FA\u53D1\uFF0C\u8BA9\u5B66\u751F\u6709\u673A\u4F1A\u60F3\u5230\u4E0B\u4E00\u6B65\u3002\u5F15\u5165\u5173\u952E\u53D8\u6362\u524D\u8BF4\u660E\u5B83\u80FD\u89E3\u51B3\u4EC0\u4E48\u56F0\u96BE\u3002\u6309\u5B66\u751F\u5DF2\u6709\u77E5\u8BC6\u8BB2\u6E05\u5173\u952E\u63A8\u5BFC\u3001\u6210\u7ACB\u6761\u4EF6\u548C\u7ED3\u8BBA\uFF0C\u5FC5\u8981\u65F6\u7528\u53CD\u4F8B\u6216\u9A8C\u7B97\u3002\u53E3\u64AD\u63D0\u5230\u7684\u753B\u9762\u548C\u52A8\u4F5C\u5FC5\u987B\u5B9E\u9645\u5B58\u5728\uFF0C\u91CD\u8981\u53D8\u6362\u7559\u5728\u677F\u4E0A\u3002\u6839\u636E\u9898\u610F\u7ED9\u51FA\u53EF\u8FC1\u79FB\u7684\u5224\u65AD\u7EBF\u7D22\u3002\u7B80\u5355\u95EE\u9898\u53EF\u4EE5\u77ED\u8BB2\uFF0C\u907F\u514D\u91CD\u590D\u548C\u7A7A\u6CDB\u9F13\u52B1\u3002\u4E0D\u8981\u5047\u88C5\u5B66\u751F\u5DF2\u7ECF\u56DE\u7B54\u3002";
+var PHASE3_HELIUM_PRESET_ID = "phase3-helium";
+var OPENING_LABELS = /* @__PURE__ */ new Set(["lesson-plan-bootstrap", "lesson-plan-outline"]);
+var P1_PARTS = /* @__PURE__ */ new Set(["bootstrap", "outline", "section"]);
+var isPhase3Helium = (model) => model === PHASE3_HELIUM_MODEL;
+function presetThinkingLevel(model, label2) {
+  return isPhase3Helium(model) && OPENING_LABELS.has(label2) ? "MEDIUM" : void 0;
+}
+function presetSystemTexts(model, lessonPlanPart) {
+  return isPhase3Helium(model) && lessonPlanPart !== void 0 && P1_PARTS.has(lessonPlanPart) ? [PHASE3_TEACHING_PARAGRAPH] : [];
+}
+
 // src/json-stream.ts
 function withJsonPropertyOrdering(value) {
   if (Array.isArray(value)) return value.map(withJsonPropertyOrdering);
@@ -24569,10 +24583,10 @@ function parseThinkingLevel(value, label2) {
   }
   return level;
 }
-function configuredThinkingLevel(label2) {
+function configuredThinkingLevel(label2, model) {
   const environmentName = label2 === "lesson-plan-bootstrap" || label2 === "lesson-plan-outline" ? "OLL_TASK_THINKING_LEVEL" : label2 === "lesson-plan-section" ? "OLL_SECTION_THINKING_LEVEL" : label2 === "selection-enhancement" ? "OLL_SELECTION_THINKING_LEVEL" : label2 === "topic-analysis-search" || label2 === "topic-analysis-result" ? "OLL_TOPIC_ANALYSIS_THINKING_LEVEL" : "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL";
   const safeDefault = "LOW";
-  return parseThinkingLevel(process.env[environmentName], environmentName) ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? safeDefault;
+  return parseThinkingLevel(process.env[environmentName], environmentName) ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? presetThinkingLevel(model, label2) ?? safeDefault;
 }
 function validateTurnId(value) {
   const turnId = requireNonEmptyString(value, "turn_id");
@@ -25064,7 +25078,12 @@ function structuredModelRequestBody(client, request, thinkingLevel) {
     inlineData: { mimeType: request.media.mimeType, data: request.media.data }
   });
   return JSON.stringify({
-    systemInstruction: { parts: [{ text: request.systemPrompt }, { text: COMPACT_JSON_INSTRUCTION }] },
+    systemInstruction: { parts: [
+      { text: request.systemPrompt },
+      // A model preset's teaching text (src/model-presets.ts); none for most models, so their parts are unchanged.
+      ...presetSystemTexts(client.model, request.lessonPlanPart).map((text3) => ({ text: text3 })),
+      { text: COMPACT_JSON_INSTRUCTION }
+    ] },
     contents: [{ role: "user", parts: userParts }],
     generationConfig: {
       temperature: 0,
@@ -25772,7 +25791,7 @@ async function readGeminiStructuredStream(response, startedAt, provider, onMiles
 async function callStreamingBootstrapModel(client, request) {
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label);
+  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema ? {
@@ -25792,6 +25811,7 @@ async function callStreamingBootstrapModel(client, request) {
     transport: "stream",
     ...provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {},
     thinking_level: thinkingLevel ?? "UNSPECIFIED",
+    ...client.provider !== "openai-compatible" && (presetSystemTexts(client.model, request.lessonPlanPart).length > 0 || presetThinkingLevel(client.model, request.label)) ? { model_preset: PHASE3_HELIUM_PRESET_ID } : {},
     schema_sha256: diagnostics.sha256,
     schema_bytes: diagnostics.bytes,
     prompt_bytes: Buffer.byteLength(request.prompt),
@@ -25965,7 +25985,7 @@ async function callStructuredModel(client, request) {
   }
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label);
+  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const requestBody = structuredModelRequestBody(client, request, thinkingLevel);
@@ -25980,6 +26000,7 @@ async function callStructuredModel(client, request) {
     model: client.model,
     ...provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {},
     thinking_level: thinkingLevel ?? "UNSPECIFIED",
+    ...client.provider !== "openai-compatible" && (presetSystemTexts(client.model, request.lessonPlanPart).length > 0 || presetThinkingLevel(client.model, request.label)) ? { model_preset: PHASE3_HELIUM_PRESET_ID } : {},
     schema_sha256: diagnostics.sha256,
     schema_bytes: diagnostics.bytes,
     prompt_bytes: Buffer.byteLength(request.prompt),
@@ -27117,6 +27138,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 export {
   COMPACT_JSON_INSTRUCTION,
   HedgedStructuredModelRouter,
+  PHASE3_HELIUM_MODEL,
+  PHASE3_TEACHING_PARAGRAPH,
   callStructuredModel,
   createGeminiApiClient,
   createOpenAiCompatibleClient,
@@ -27126,6 +27149,8 @@ export {
   openAiStrictSchema,
   parseSelectionModelResponse,
   parseSelectionToolInput,
+  presetSystemTexts,
+  presetThinkingLevel,
   probeStructuredModelSchema,
   probeVertexSchema,
   resolveLessonModelRoute,

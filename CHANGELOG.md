@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.49.0 - 2026-12-21
+
+- **Phase 3 Helium preset, in Coach itself** (owner, 2026-12-21; no paid call). The teaching-quality Phase 3 winning
+  configuration (arm L) is now built in for the exact model ID `gemini-helium`, so it needs no `OLL_*` environment
+  variable (Octos strips plugin environment variables). Only for that model:
+  - the lesson's opening requests (`lesson-plan-bootstrap`, `lesson-plan-outline`) think at `MEDIUM`; later sections,
+    practice and visual parameters stay at `LOW` (the default);
+  - the frozen 170-character teaching paragraph P1 is sent as its own system part, after the request's own system
+    prompt and before the compact-JSON line, on bootstrap, outline and section requests (not on practice or visual
+    parameters).
+
+  An explicit thinking-level environment setting still wins. Every other model, Gemini 3.6 Flash included, sends
+  byte-identical requests; the default model is unchanged (Helium is chosen in BYOK settings). Model calls on the
+  preset log `model_preset: "phase3-helium"`. Code: `src/model-presets.ts`; tests: `test/model-presets.test.mjs`.
+  `lesson-plan.js` and `eval/request-hashes.json` are unchanged.
+- **Version 0.49.0**, so the next package is distinct from the 2026-12-15 0.48.0 tarball. It includes the changes
+  listed below, merged since 0.48.0.
+
 - **An opening step OLL opens at another value is recorded** (cleanup after Phase 3 whiteboard fidelity fix 6, owner decision 2026-12-20, option (a) of the fix report; no paid call). When a route B card is created with its opening step written (`algebra_tiles.step`, `area_model.cells`, `sample_space.steps`, `venn.placed`) and OLL's own settle record (`callComponent`, the one source) opens it at another value, the trace records `component_opening_settled` (reason `opening_settled`) with the component, the parameter, the value written, the value it opens at and OLL's reason: an area model of 4 cells written with `cells: 9` "opens at 4 (the rectangle has 4 cells)". Diagnostic only: the lesson keeps what was written, nothing is refused or asked again, no request, schema or guidance changes. A step left out (OLL's default) is not recorded; a value OLL's check refuses (below 0, or past its range for the parameter: the area model's cells at most 17, the tiles' step at most 4) is refused by name as before. Tests: `test/route-b-opening-settled.test.mjs`. Bytes: `eval/request-hashes.json` unchanged (0 of 2160 run digests, 0 lesson digests).
 
 - **A second balance in a later section** (Phase 3 whiteboard fidelity, fix 5, owner-approved 2026-12-20; no paid call). An outline may plan a second balance card in a later section than the first, one per lesson, as a recipe's `second_card` may (`ROUTE_B_SECOND_CARD`, the balance only; the outline rule and the kept-kind rule read the same predicate, `recipeTakesSecondCard`). A card's question cannot be changed by a set, and a later stage can ask another (C21's first outline: section 1's `compare` card tips for the trial 7; section 2's card solves). Before, the outline was refused ("already has course visual 1") and the retry kept one `missing` card on which neither the trial nor the steps could be drawn. A third balance, or a second in the same section, is refused as before. A route B card takes no lesson numbers, so the 16-variable check of second cards is unchanged. The balance guide states it (+143 B as UTF-8). No hashed request offers the balance: `eval/request-hashes.json` is unchanged by this entry.
