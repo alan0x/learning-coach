@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { frameRawReply } from "./raw-reply.js";
 import { clipped, holdSecret, withoutSecrets } from "./secrets.js";
+import { isNetworkError, safeCode, transportFacts, withoutNetworkDetails } from "./transport-facts.js";
 import { checkPluginIds, parsePluginSignal, PluginSignalError, pluginsOutsideScope, shadowScope, type PluginSignal } from "./plugin-signal.js";
 import { ComponentScoresError, NO_SCORES_SENT, noComponents, parseComponentScores, parseComponentScoresUnavailable, type ComponentScores, type ComponentScoresUnavailable } from "./component-scope.js";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -1860,6 +1861,9 @@ async function callStreamingBootstrapModel(
   try {
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
+      // The current attempt's status only: a retried HTTP reply must not be reported for a later transport failure.
+      status = 0;
+      requestId = undefined;
       let response: Response;
       try {
         response = await fetch(geminiStreamingEndpoint(client.endpoint), {
@@ -2083,10 +2087,23 @@ export async function callStructuredModel(
   let body = "";
   let status = 0;
   let requestId: string | undefined;
+  // Sanitized per-attempt transport history (transport-facts.ts): kept on the call's final trace line, so a later
+  // timeout or success still shows the transport failures before it.
+  const transportHistory: Array<Record<string, unknown>> = [];
+  // Retried HTTP error replies (429, 5xx), kept apart from transport failures; the final line's http_status and
+  // headers fields describe the final attempt only.
+  const httpRetries: Array<Record<string, unknown>> = [];
+  let headersMs: number | undefined;
   try {
     let usedAttempts = 0;
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
+      const attemptStartedAt = Date.now();
+      // Status, header time and request id describe the current attempt only: an earlier attempt's retried HTTP reply
+      // is kept in httpRetries, so a later failure before headers is not reported with the earlier status.
+      status = 0;
+      headersMs = undefined;
+      requestId = undefined;
       let response: Response;
       try {
         response = await fetch(client.endpoint, {
@@ -2107,17 +2124,29 @@ export async function callStructuredModel(
         const cause = error instanceof Error && error.cause && typeof error.cause === "object"
           ? error.cause as Record<string, unknown>
           : undefined;
-        const transportCode = typeof cause?.code === "string" ? cause.code : undefined;
+        // The same code check as the structured facts (safeCode): a code that is not an upper-case word is omitted.
+        const transportCode = safeCode(cause?.code);
         const canRetry = !cancelled && !timeoutError
           && requestAttempt < client.requestAttempts;
+        const attemptFacts = {
+          request_attempt: requestAttempt,
+          phase: "before_headers",
+          headers_received: false,
+          attempt_elapsed_ms: Date.now() - attemptStartedAt,
+          elapsed_ms: Date.now() - startedAt,
+          remaining_deadline_ms: Math.max(0, deadlineAt - Date.now()),
+          ...(cancelled ? { aborted_by: "cancellation" } : timeoutError ? { aborted_by: "deadline" } : {}),
+          ...transportFacts(error),
+        };
+        transportHistory.push(attemptFacts);
         stageLog({
           stage: "model-transport",
           turn_id: request.turnId,
           label: request.label,
           status: canRetry ? "retrying" : "failed",
-          request_attempt: requestAttempt,
           ...(transportCode ? { transport_code: transportCode } : {}),
           error: safeError(error),
+          ...attemptFacts,
           ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
           ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
           ...(request.lessonPlanAttempt === undefined ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }),
@@ -2137,12 +2166,46 @@ export async function callStructuredModel(
         continue;
       }
       status = response.status;
+      headersMs = Date.now() - attemptStartedAt;
       requestId = response.headers.get("x-goog-request-id")
         ?? response.headers.get("x-request-id")
         ?? requestId;
-      body = response.ok && provider === "openai-compatible"
-        ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label))
-        : await response.text();
+      try {
+        body = response.ok && provider === "openai-compatible"
+          ? JSON.stringify(await readOpenAiCompatibleReply(response, providerName, request.label))
+          : await response.text();
+      } catch (error) {
+        // The reply's headers arrived but its body could not be read (connection closed or reset mid-body, or the
+        // deadline): traced here so it is never mistaken for a model reply. The error itself is surfaced unchanged.
+        if (!(error instanceof ToolExecutionError)) {
+          const bodyFacts = {
+            request_attempt: requestAttempt,
+            phase: "body",
+            headers_received: true,
+            http_status: status,
+            headers_ms: headersMs,
+            attempt_elapsed_ms: Date.now() - attemptStartedAt,
+            elapsed_ms: Date.now() - startedAt,
+            remaining_deadline_ms: Math.max(0, deadlineAt - Date.now()),
+            ...(request.signal?.aborted === true ? { aborted_by: "cancellation" }
+              : error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? { aborted_by: "deadline" } : {}),
+            ...transportFacts(error),
+          };
+          transportHistory.push(bodyFacts);
+          stageLog({
+            stage: "model-transport",
+            turn_id: request.turnId,
+            label: request.label,
+            status: "failed",
+            error: safeError(error),
+            ...bodyFacts,
+            ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
+            ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
+            ...(request.lessonPlanAttempt === undefined ? {} : { lesson_plan_attempt: request.lessonPlanAttempt }),
+          });
+        }
+        throw error;
+      }
       if (response.ok) break;
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
@@ -2154,6 +2217,12 @@ export async function callStructuredModel(
           providerErrorMessage(body),
         );
       }
+      httpRetries.push({
+        request_attempt: requestAttempt,
+        http_status: status,
+        headers_ms: headersMs,
+        attempt_elapsed_ms: Date.now() - attemptStartedAt,
+      });
       const retryAfterSeconds = Number(response.headers.get("retry-after"));
       const requestedDelayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
         ? Math.min(retryAfterSeconds * 1000, 10_000)
@@ -2208,6 +2277,9 @@ export async function callStructuredModel(
       ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
       ...(typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
+      ...(headersMs === undefined ? {} : { headers_ms: headersMs }),
+      ...(transportHistory.length ? { transport_history: transportHistory } : {}),
+      ...(httpRetries.length ? { http_retries: httpRetries } : {}),
       elapsed_ms: Date.now() - startedAt,
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
       ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
@@ -2243,6 +2315,9 @@ export async function callStructuredModel(
       model: client.model,
       http_status: status || null,
       elapsed_ms: Date.now() - startedAt,
+      headers_received: status !== 0,
+      ...(transportHistory.length ? { transport_history: transportHistory } : {}),
+      ...(httpRetries.length ? { http_retries: httpRetries } : {}),
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
       ...(surfacedError instanceof ToolExecutionError && surfacedError.providerMessage
         ? { provider_error_message: surfacedError.providerMessage } : {}),
@@ -2942,18 +3017,23 @@ function partialOutputPath(input: ToolInput, part: number): string {
   return path;
 }
 
+// The text of an error for a trace line, a tool result or a wrapped error. A connection, DNS, TLS, proxy or socket
+// error (`isNetworkError`) has its addresses, host names, URLs and credentials replaced before anything else sees the
+// text; its class, cause code and what failed stay. Other errors (validation, model output) are kept as they are.
+// The cause code is included only when it is a well-formed code (safeCode), whatever kind of error it came from.
 function safeError(error: unknown): string {
   if (error instanceof Error) {
     const cause = error.cause && typeof error.cause === "object"
       ? error.cause as Record<string, unknown>
       : undefined;
     const causeMessage = typeof cause?.message === "string" ? cause.message : undefined;
-    const causeCode = typeof cause?.code === "string" ? cause.code : undefined;
-    return clipped([
+    const causeCode = safeCode(cause?.code);
+    const text = [
       error.message,
       causeCode ? `cause=${causeCode}` : "",
       causeMessage && causeMessage !== error.message ? causeMessage : "",
-    ].filter(Boolean).join(": "), MAX_ERROR_BODY_LENGTH);
+    ].filter(Boolean).join(": ");
+    return clipped(isNetworkError(error) ? withoutNetworkDetails(text) : text, MAX_ERROR_BODY_LENGTH);
   }
   return clipped(String(error), MAX_ERROR_BODY_LENGTH);
 }
