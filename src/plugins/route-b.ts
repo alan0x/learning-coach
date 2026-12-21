@@ -2,6 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
+import { ALGEBRA_TILES_STEPS } from "octos-lesson-language/plugin-math";
 import { FIRST_PARTY_COMPONENTS, adjustableAddresses, belongsToValues, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
@@ -75,6 +76,9 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
  * What the component is for, in the request's language (Coach's own text, counted against the pilot): when it fits,
  * never which control the learner uses. The parameters' meanings come from OLL's signature (`routeBGuidance`).
  */
+/** The tiles' steps by question, as OLL names them (the card writes the step's name): the guide states them (fix 6). */
+const TILE_STEPS = Object.fromEntries(Object.entries(ALGEBRA_TILES_STEPS).map(([question, steps]) => [question, steps.map((name, index) => `${index} ${name}`).join("、")])) as Record<keyof typeof ALGEBRA_TILES_STEPS, string>;
+
 const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "shared/bar_chart@1": "条形图：课给出各类别和它们的值，每类一根条；可以先画出前几根再画出其余，可以显示每根条的数、平均数和中位数，以及各类的值列成的表格；课中可以改变一根条的值、画出的条数，或显示哪些标记和表格。",
   "math/number_line_solution@1": "数轴上的不等式解集：relation 是解集的形式，a、b 是它边界上的数；只有一个边界的形式只用 a。课中可以改变形式和边界。",
@@ -104,8 +108,8 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/protractor@1": "量角器：一个角和放在它的第一条边上的量角器，有内圈和外圈两圈数；question 写题目问的是什么：measure 时角已画好，读出它是多少度是题目问的，draw 时题目给出度数，从 arm（默认 0，躺在第一条边上）转第二条边画出这个角；angle 是度数，照题目写出的样子写成文字（35、35°、250）；first_arm 是第一条边朝右（right）还是朝左（left），角向上张开；scale 写画哪几圈数：both 两圈，one 只画读的那一圈，none 只画刻度；full_circle 时用整圆的量角器，大于 180 度的角直接读；半圆的量角器上大于 180 度的角写出 360° - 110° = 250°；name 是角的名字（∠ABC）；reveal 关上时 measure 的度数写成「?」，draw 只画学生的边（reveal 默认打开）；程序算出读内圈还是外圈、角的种类（锐角、直角、钝角、平角、优角）和 360° 减去它；课中可以改变角的度数，或是否写出答案。",
   "math/area_model@1": "面积模型：一个长方形，按两个因数的各部分切成几行几列，每一格是一个部分积；question 写题目问的是什么：product 时两个因数都给了，问乘积，side 时面积 area 和一边 first 给了，问另一边（数：一条一条的部分商，有余数时写出；式子：多项式除法），factor 时给了一个和 area，问它的因数（提公因数，二次三项式分解成两个一次式）；first 属于 product 和 side，second 只属于 product，area 属于 side 和 factor；first_whole 和 second_whole 只属于 product，是题目写出的两个因数（36、2.65、x + 2）；每个因数或和写成几行，一行一项：coefficient 是系数，照题目写出的样子写成文字（40、7、0.6、1/2、-3），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，xy 写 {coefficient: 1, x: 1, y: 1}，5 写 {coefficient: 5}；一个因数分成的几个部分就是几行，这几个部分加起来是这个因数（36 写 30 和 6 两行），部分加起来不是写出的因数时程序画写出的因数，split 是 place_value 时一个数写一行，按位拆开（47 拆成 40 + 7）；view 是 tiles 时画成单位正方形或代数块；每一格写部分积，长方形下面写总数，reveal 关上时写成「?」（reveal 默认打开）；程序算出每个部分积、合并同类项、总数、另一边和因数；学生可以一格一格填出部分积，两部分的整数因数可以换一种拆法；课中可以改变是否写出答案。",
   "math/fraction_product@1": "分数乘分数：单位正方形竖着切、横着切，重叠的格子是两个分数的积；question 写题目问的是什么：product 时两个分数相乘，问积，share 时一个分数平分成 parts 份，问一份是整体的几分之几（1/3 ÷ 4 = 1/12）；分数写成整数：first_numerator 分子，first_denominator 分母（1 到 12），first_whole 带分数的整数部分（0 到 2），第二个分数是 second_numerator、second_denominator、second_whole，只属于 product；parts 只属于 share（2 到 12）；view 是 square（单位正方形）或 bar（一条，一个分数的几分之几）；带分数用几个单位正方形；正方形下面写出算式，reveal 关上时积或一份的大小写成「?」（reveal 默认打开）；程序算出重叠几格、每格多大、积和最简分数；学生可以改两个分子；课中可以改变分子，或是否写出答案。",
-  "math/algebra_tiles@1": "代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变是否写出答案。",
-  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，compare_named 时题目比较两样有名字、题目没有给重量的东西（一个苹果和一个梨；给了重量的用 compare），left_thing、right_thing 是两边的东西，heavier 写题目说哪边重（left、right、level），missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，减号写成负数（x − 3 写 −3），left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；负数照写，画成往上提的砝码；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值、方程的解（整数、分数、没有解、任何数都对）和解方程的每一步，step 画出前几步（0 是照写的秤盘，每一步两边做一样的事，卡片上写出这一步），facts 写出每一步；学生可以改盒子的重量，看天平什么时候平，也可以自己一步一步做；课中可以改变 step 和是否写出答案。",
+  "math/algebra_tiles@1": `代数块：x²、x 和 1 的块（有 y 时还有 y、y² 和 xy），负的是第二种颜色；question 写题目问的是什么：collect 时一个式子，合并同类项，add 时两个式子相加，subtract 时第一个式子减去第二个；first 是第一个式子，second 只属于 add 和 subtract；式子写成几行，一行一项：coefficient 是整数系数（-20 到 20），x 和 y 是这一项里 x、y 的次数（0 到 2，没有就不写）：3x 写 {coefficient: 3, x: 1}，-5 写 {coefficient: -5}；同类项可以照题目分几行写（3x + 2 - x - 5 写四行）；块下面写化简的式子，reveal 关上时写成「?」（reveal 默认打开）；程序把块一步一步放好：同类的放在一起、去掉零对（一正一负），减法缺块时先加零对；step 是画出的那一步（0 起），collect 是 ${TILE_STEPS.collect}，add 是 ${TILE_STEPS.add}，subtract 是 ${TILE_STEPS.subtract}；不写 step 时卡片一出来就是最后一步（化简好的块），写 step 0 时从第一步开始；学生可以一步一步看，也可以改 x 的长度，看 x² 和 2x 不一样；课中可以改变 step 和是否写出答案。`,
+  "math/balance@1": "天平：两个秤盘，上面放未知数的盒子、单位砝码和带数的砝码，两边一样重时横梁是平的；question 写题目问的是什么：compare 时两边是不是一样重（等号对不对），不一样时哪边重，compare_named 时题目比较两样有名字、题目没有给重量的东西（一个苹果和一个梨；给了重量的用 compare），left_thing、right_thing 是两边的东西，heavier 写题目说哪边重（left、right、level），missing 时一边有一个盒子，问它是几（3 + 4 = □ + 2），solve 时一个字母的方程，问它的解；left_boxes、right_boxes 是两边（每一组里）几个盒子，left_units、right_units 是（每一组里）几个单位砝码，减号写成负数（x − 3 写 −3），left_blocks、right_blocks 是带数的砝码或东西（value 是它的数或质量，照题目写成文字，label 是名字），left_groups、right_groups 是这一边有几个相同的组（3(x + 2) 写成 3 组，每组 1 个盒子、2 个砝码）；letter 是盒子上写的字母（x、y、n、a、□、?），box_label 是未知的东西的名字，unit 是数后面的单位（g、kg）；负数照写，画成往上提的砝码；答案写在天平下面（x = 5/2，□ = 5，一样重），reveal 关上时写成「?」（reveal 默认打开）；程序算出两边是不是一样重、盒子的值和方程的解（整数、分数、没有解、任何数都对）；只有 solve 有解方程的步骤：step 画出前几步（0 是照写的秤盘，每一步两边做一样的事，卡片上写出这一步），facts 写出每一步；compare、compare_named 和 missing 没有步骤，step 不改变它们的秤盘；solve 的字母可以是 □（3 + 4 = □ + 2 写成 solve 时，step 1 两边各拿走 2）；试填一个数（把 □ 换成这个数，两边还一样重吗）是 compare：把填的数写进秤盘，天平按两边的重量倾斜或平着；学生可以改盒子的重量，看天平什么时候平，也可以自己一步一步做；课中可以改变 step（只有 solve）和是否写出答案；后面的节要问另一个问题时（先试数，后解方程），outline 在那一节再规划一张天平卡片（一课最多两张）。",
   // Probability and sets (Phase 2B-7b, OLL decision 0043): facts of each card's inputs, no control named.
   "math/chance@1": "机会：一个转盘、一袋球、一个骰子或一枚硬币；question 写题目问的是什么：probability 时问一个事件的概率，compare 时两个装置、同一个事件，问哪个更容易发生，draw 时从袋子里拿出几个不放回，问拿出以后的概率，trials 时同一个装置做很多次，问事件出现的比例和它的概率；device 是装置；outcomes 写装置的每一种结果，一行一种：label 是题目里的名字，count 是有几个（袋子里这种颜色的个数，转盘上这样的格子数，默认 1），colour 是题目给出的颜色，number 是这个结果的数（骰子的点数、格子上的数）；骰子写六行，硬币写两行；事件取的结果 event 写 true；事件按数来定时（偶数、至少几、几的倍数），condition 写这条规则，number 写规则里的数；compare 时第二个装置的结果也写在 outcomes 里，那几行 device 写 2，second_device 是第二个装置（和第一个不同时写）；draw 时题目拿出的个数写在那一行的 drawn；程序算出概率（最简分数、小数、百分数）和可能性的说法；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
   "math/sample_space@1": "所有结果：两步或三步（first、second、third），每一步的每种结果写一行，用格子图（两步）或树状图列出所有结果；question 写题目问的是什么：count 时问一共有几种结果，probability 时问事件的概率，given 时在给定的结果里问事件的概率；每一行：label 是名字，number 是它的数（骰子的点数），count 是有几个（袋子里这种颜色的个数，默认 1），event 是事件取这个结果，given 是给定的结果取它；join 是 and 时事件要每个标了 event 的步都取到标出的结果（没有标的步取哪个都行），是 or 时取到任何一个标出的结果就算；event 在建这张图时标上，以后不能再加，答案要晚些给时把 reveal 关上；not 时事件是标出的以外的所有结果；事件按前两步的数来定时，combine 写 sum、product 或 difference，condition 写规则，number 写规则里的数；replace 是 false 时每一步都从第一步的袋子里拿，拿了不放回；view 是 grid 或 tree；程序算出每种结果、个数、每条路的概率和答案；reveal 关上时答案写成「?」（reveal 默认打开）；title 是图的标题。",
@@ -239,9 +243,30 @@ export function routeBTakesNumberWords(capability: unknown): boolean {
   return routeBDefinition(capability).signature.some((parameter) => (parameter.type === "exact" && !times[parameter.name]) || parameter.rows?.fields.some((field) => field.type === "exact"));
 }
 
-/** The parameters the model writes: the program's own (`program`, a number line's unit) are left out. */
+/**
+ * A component whose lesson may draw a second card of it in a later section, one per lesson (2026-12-20, Phase 3 fidelity
+ * fix 5): the outline rule for a recipe's `second_card`, beside it. The balance only: a later stage asks another
+ * question of the pans (C21: a compare card tips for the trial 7, then the solving card takes steps), and one card's
+ * question cannot be changed by a set. A route B card takes no lesson numbers, so it adds none to OLL's 16.
+ */
+export const ROUTE_B_SECOND_CARD: ReadonlySet<string> = new Set<RouteBComponent>(["math/balance@1"]);
+
+/**
+ * A stepped card's step, which a create may write (2026-12-20, Phase 3 fidelity fix 6). Each is the program's (`program`)
+ * and the lesson's sets change it, and left unset OLL draws every step (its `unset` rule: the tiles' last step, every
+ * cell, outcome or item): so a new card opened on its final picture, the answer in sight, before any set could step it
+ * (C22: the tiles showed "5 / 5" with the single +1 tile). Written at create, the card opens at that step; left out, as
+ * before. Only these: a program parameter that is not a step (the area model's first_split, the tiles' x) stays the
+ * program's. `test/route-b-fidelity.test.mjs` checks the list against OLL.
+ */
+export const ROUTE_B_OPENING_STEP: Partial<Record<RouteBComponent, string>> = {
+  "math/algebra_tiles@1": "step", "math/area_model@1": "cells", "math/sample_space@1": "steps", "math/venn@1": "placed",
+};
+const openingStep = (capability: RouteBComponent, parameter: ComponentParameter) => ROUTE_B_OPENING_STEP[capability] === parameter.name;
+
+/** The parameters the model writes: the program's own (`program`, a number line's unit) are left out, but a card's opening step. */
 function modelSignature(capability: RouteBComponent): readonly ComponentParameter[] {
-  return routeBDefinition(capability).signature.filter((parameter) => !parameter.program);
+  return routeBDefinition(capability).signature.filter((parameter) => !parameter.program || openingStep(capability, parameter));
 }
 
 /**
@@ -294,7 +319,10 @@ function belongsText(parameter: ComponentParameter): string {
 export function routeBGuidance(capability: RouteBComponent): string {
   const signature = componentSignature(routeBDefinition(capability)) as { meaning: string; parameters: ComponentParameter[] };
   // A parameter the schema requires (`ROUTE_B_MODEL_REQUIRED`) is told as required, as the schema says.
-  const parameters = signature.parameters.filter((parameter) => !parameter.program).map((parameter) => `${parameter.name}: ${parameterText(parameter, ROUTE_B_TIME_TEXT[capability], modelRequired(capability, parameter))}`).join(" | ");
+  const parameters = signature.parameters.filter((parameter) => !parameter.program || openingStep(capability, parameter)).map((parameter) => `${parameter.name}: ${openingStep(capability, parameter)
+    // A card's opening step (fix 6): what the card shows when it is left out, and from 0.
+    ? `${parameter.meaning.replace(/^the program's: /u, "")} [a whole number, optional, the lesson can change it; left out, the new card shows every step (its last); 0, it opens at the start]`
+    : parameterText(parameter, ROUTE_B_TIME_TEXT[capability], modelRequired(capability, parameter))}`).join(" | ");
   const controls = routeBControlsText(capability);
   return `${GUIDES[capability]} Parameters: ${parameters}${controls ? ` What a lesson's sets can change: ${controls}` : ""}`;
 }
@@ -767,6 +795,19 @@ export function routeBLearnerRange(capability: RouteBComponent, card: ComponentC
       : limits.type === "integer" ? { from: limits.min, to: limits.max, step: 1 } : { choices: [...limits.choices] };
   }
   return range;
+}
+
+/**
+ * The parameters a lesson's set changes on this card now (2026-12-20, Phase 3 fidelity fix 3), from OLL's own limits:
+ * every address a set may name (`modelSets`) that has a control now. Undefined when that is every such address, so a
+ * request says it only where the card takes fewer than its component's list (a balance whose question has no steps:
+ * `step` has no control, and a set of it draws nothing new).
+ */
+export function routeBLiveSets(capability: RouteBComponent, card: ComponentCardState): string[] | undefined {
+  const definition = routeBDefinition(capability);
+  const settable = adjustableAddresses(definition, card.args).map(({ path }) => path).filter((path) => modelSets(definition, path));
+  const live = settable.filter((path) => { try { return parameterLimits(definition, card, path) !== undefined; } catch { return false; } });
+  return live.length < settable.length ? live : undefined;
 }
 
 /**

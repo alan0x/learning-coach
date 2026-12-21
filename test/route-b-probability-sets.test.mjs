@@ -274,7 +274,8 @@ test("the learner's controls are in no request: no schema, no Parameters, no set
     assert.match(guidance, /What a lesson's sets can change: /u, component);
     for (const name of ["reveal", ...LESSON_SETS[component]]) assert.match(guidance.split("What a lesson's sets can change: ")[1], new RegExp(`(^|\\| )${name}: `, "u"), `${component}: ${name} is a lesson's set`);
     // Never told as a parameter the call writes, nor as a practice target.
-    for (const name of LESSON_SETS[component]) assert.doesNotMatch(guidance.split(" What a lesson's sets can change: ")[0], new RegExp(`(^|[^_a-z])${name}: `, "u"), `${component} ${name} not a call parameter`);
+    // But a card's opening step (fix 6, 2026-12-20), which a create may write.
+    for (const name of LESSON_SETS[component].filter((each) => api.ROUTE_B_OPENING_STEP[component] !== each)) assert.doesNotMatch(guidance.split(" What a lesson's sets can change: ")[0], new RegExp(`(^|[^_a-z])${name}: `, "u"), `${component} ${name} not a call parameter`);
     assert.doesNotMatch(guidance, /Practice targets only/u, component);
     const offers = [[component], [component, BAR], [component, ...NEW.filter((each) => each !== component).slice(0, 2)]];
     for (const offered of offers) {

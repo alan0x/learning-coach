@@ -226,7 +226,9 @@ function compileFunctionPlot(
   // point at x = 1 and narrated the rise and run to x = 3; leaving the triangle out left that undrawn). B must
   // stay on the curve wherever A can be: every slider stop and value the lesson gives it; otherwise the
   // triangle is left out.
-  if (sampleNumbers.length === 1 && markList.includes("slope_triangle")) {
+  // One fixed point beside one dragged point (fix 1): the fixed point is the secant's other end, so no B is added.
+  const anchored = sampleNumbers.length === 1 && Array.isArray(input.points) && input.points.length === 1;
+  if (sampleNumbers.length === 1 && markList.includes("slope_triangle") && !anchored) {
     const second = secondSampleTwoRight(plan, sampleNumbers[0]!, expression, creationMoments, path);
     if (second) {
       if (!(Array.isArray(input.sample_labels) && typeof input.sample_labels[0] === "string")) samples[0]!.label = "A";
@@ -254,8 +256,9 @@ function compileFunctionPlot(
   if (fixedPoints?.length) {
     const where = `${path}.points`;
     if (expressions.length !== 1) fail("LESSON_PLAN_POINT", where, "points sit on one formula; a comparison of several curves takes none");
-    if (sampleNumbers.length) fail("LESSON_PLAN_POINT", where, "the points of one plot are all fixed ({x, y}) or all dragged ({slider}), not both");
-    if (fixedPoints.length === 1 && slopeTriangle) fail("LESSON_PLAN_POINT", where, "a slope triangle needs two points: write the second point as {x, y}");
+    // Beside a dragged point, one fixed point only (the hook writes it so); two fixed and a dragged one is three points.
+    if (sampleNumbers.length && !(anchored && sampleNumbers.length === 1)) fail("LESSON_PLAN_POINT", where, "points holds one or two points: one fixed point and one dragged point, two fixed or two dragged");
+    if (fixedPoints.length === 1 && slopeTriangle && !anchored) fail("LESSON_PLAN_POINT", where, "a slope triangle needs two points: write the second point as {x, y}");
     const evaluateCurve = compileMathExpression(expression, expressionVariables);
     const valueAt = (values: Record<string, number>, x: number) => { try { return evaluateCurve({ ...values, x }); } catch { return Number.NaN; } };
     const reachedAll = [initialState, ...demonstrations, ...curveParameters.flatMap((parameter) => [parameter.min, parameter.max].map((value) => ({ ...initialState, [parameter.name]: value })))];
@@ -268,7 +271,14 @@ function compileFunctionPlot(
         fail("LESSON_PLAN_POINT", `${where}[${index}].y`, `the curve gives y = ${Number(y.toPrecision(6))} at x = ${point.x}, not ${point.y}: write the curve's value, or check the formula`);
       }
     }
-    if (fixedPoints.length === 1) {
+    if (anchored) {
+      // The fixed point becomes the first sample, at a constant x, so OLL's own two-sample secant runs from it to the
+      // dragged point (Δx and Δy measured from the point that stays) and its y follows the curve as a sample's does.
+      const point = fixedPoints[0]!;
+      samples.unshift({ x: point.x, y: valueAt(initialState, point.x), label: pointLabels![0]!, x_expression: String(point.x) });
+      if (!(Array.isArray(input.sample_labels) && typeof input.sample_labels[0] === "string")) samples[1]!.label = point.label === "Q" ? "P" : "Q";
+      teachingPoints.push({ x: point.x, y: valueAt(initialState, point.x) });
+    } else if (fixedPoints.length === 1) {
       const point = fixedPoints[0]!;
       const yText = replaceIdentifier(expression, "x", `(${point.x})`);
       extraPoints.push({ kind: "point", as: "fixed-point", label: pointLabels![0]!, x: String(point.x), y: yText, at: (values) => ({ x: point.x, y: valueAt(values, point.x) }) });
@@ -443,7 +453,8 @@ function compileFunctionPlot(
     parts: new Map([
       ["whole", base],
       ["primary_curve", `${base}#primary-curve`],
-      ...(number ? [["moving_point", `${base}#moving-point`], ["primary_control", `${base}#moving-point`]] as Array<[string, string]> : []),
+      // Anchored (fix 1), the dragged point is the second sample: its part names follow it, not the fixed point.
+      ...(number ? [["moving_point", `${base}#${anchored ? "second-point" : "moving-point"}`], ["primary_control", `${base}#${anchored ? "second-point" : "moving-point"}`]] as Array<[string, string]> : []),
       ...(dynamicNumbers.length ? [["primary_control", `${base}#primary-curve`]] as Array<[string, string]> : []),
     ]),
   };

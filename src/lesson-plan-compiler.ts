@@ -2,7 +2,7 @@ import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { settleBoardMath, settleInlineMath, type MathAdjustment } from "./math-check.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBParameterType, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBLiveSets, routeBParameterType, ROUTE_B_OPENING_STEP, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LESSON_PLAN_CARD_LIMIT, LessonPlanError, writtenFractionValues, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -63,7 +63,9 @@ export interface CompiledLessonPlan {
    * only when the lesson draws one; a later section is told from it what each card shows, and what its body computes
    * (`facts`, OLL's `componentCardFacts` as the chart prints them; Phase 2B-1).
    */
-  component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown>; facts: string[] }>;
+  component_cards?: Array<{ card: { section: number; item: number }; component: string; args: JsonObject; learner_range: Record<string, unknown>; facts: string[];
+    /** The parameters a lesson's set changes on this card now, only when fewer than it has (`routeBLiveSets`; fix 3). */
+    live_sets?: string[] }>;
   /**
    * The practices a card built into a task (`card_practice`), by the card's slot in the compiled plan, each with the
    * card's own fields as written, in the order its recipe declares them. Present only when one did.
@@ -703,6 +705,42 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // Sliders a visual creates itself (a solid's cut or net), by alias, in the order the visuals appear.
   const visualVariables = new Map<string, NonNullable<CompiledVisual["variables"]>[number]>();
   const viewAdjustments: CompiledLessonPlan["view_adjustments"] = [];
+  /**
+   * What a lesson's set did on its card, by OLL's own check (`planLessonSet`, the one source; 2026-12-20, Phase 3 fidelity
+   * fix 3). Recorded, never refused: the set is passed to OLL unchanged and the lesson compiles as before.
+   * - `set_settled`: OLL drew the parameter set at another value than the one written (C21: `step` 1 on a balance whose
+   *   question has no steps draws step 0, "this solve has 0 steps"). A record of another field (a count the card widens
+   *   for, 0035 §6) is the card fitting the value written, and is not traced, as before.
+   * - `set_no_change`: after the set the card draws as before (the body's `derived` and `frame`, what the picture is
+   *   drawn from, are unchanged): a value it already showed (C22: `cells` 4 on an area model whose cells were all
+   *   filled). A value a switch earlier in the moment already re-expressed (a hundred grid's shaded with its unit,
+   *   `ROUTE_B_SET_FIRST`) is that switch's, and is not traced.
+   */
+  // An opening step written at create that OLL draws at another value (its own settle record, the one source): recorded
+  // like a set's, never refused (cleanup after Phase 3 fidelity fix 3; C22's area model with `cells: 9` opens at 4).
+  // A parameter left out takes OLL's default and is not recorded; another field's settle is the card fitting (0035 §6).
+  const noteOpeningSettled = (sectionIndex: number, actionPath: string, capability: string, written: Record<string, unknown>, card: ComponentCardState) => {
+    const parameter = ROUTE_B_OPENING_STEP[capability as RouteBComponent];
+    if (!parameter || !Object.hasOwn(written, parameter)) return;
+    const asWritten = (record: { from: unknown; to: unknown }, side: "from" | "to") => {
+      const value = record[side] as Record<string, unknown> | undefined;
+      return value && typeof value === "object" && Object.hasOwn(value, parameter) ? value[parameter] : value;
+    };
+    const records = (card.settled ?? []).filter((record) => record.field === parameter && canonicalJson(asWritten(record, "to")) !== canonicalJson(written[parameter]));
+    if (!records.length) return;
+    viewAdjustments.push({ section: sectionIndex, reason: "opening_settled", detail: `${actionPath}.content.parameters.${parameter}: ${capability} written with ${parameter} = ${JSON.stringify(written[parameter])} opens at ${records.map((record) => `${JSON.stringify(asWritten(record, "to"))} (${record.reason})`).join("; ")}` });
+  };
+  const noteSetEffect = (sectionIndex: number, actionPath: string, slot: { section: number; item: number }, parameter: string, value: unknown, before: ComponentCardState, after: ComponentCardState, reExpressed = false) => {
+    const where = `${actionPath}: ${parameter} = ${JSON.stringify(value)} on the card of section ${slot.section}, item ${slot.item}`;
+    const records = (after.settled ?? []).slice(before.settled?.length ?? 0).filter((record) => record.field === parameter);
+    if (records.length) {
+      viewAdjustments.push({ section: sectionIndex, reason: "set_settled", detail: `${where} is drawn as ${records.map((record) => `${JSON.stringify(record.to)} (${record.reason})`).join("; ")}` });
+      return;
+    }
+    if (!reExpressed && canonicalJson(before.derived) === canonicalJson(after.derived) && canonicalJson(before.frame) === canonicalJson(after.frame)) {
+      viewAdjustments.push({ section: sectionIndex, reason: "set_no_change", detail: `${where}: the card draws as before` });
+    }
+  };
   const programAdjustments: CompiledLessonPlan["program_adjustments"] = [];
   // OLL's adaptation strategies: a stored plan's own strategies as before; otherwise the key step of each of the
   // Director's approaches, in the order the reply listed them (North Star M4; OLL's format is unchanged).
@@ -873,6 +911,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
       }
       // A set the card took together with the re-expressing set before it (count first, below): already compiled.
       const takenWithSwitch = new Set<number>();
+      // The values a switch set earlier in this moment re-expressed on its card (`ROUTE_B_SET_FIRST`), by card and name.
+      const reExpressedHere = new Set<string>();
       compileOrder.order.forEach((actionOffset) => {
         if (takenWithSwitch.has(actionOffset)) return;
         const item = moment.actions[actionOffset]!;
@@ -945,10 +985,11 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               slotVisuals.set(`${sectionIndex}:${item.reusable_item}`, visual);
               slotCapabilities.set(`${sectionIndex}:${item.reusable_item}`, visualContent.capability);
               if (!existing && isRouteBCapability(visualContent.capability)) {
+                const card = callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject });
                 componentCards.set(`${sectionIndex}:${item.reusable_item}`, {
-                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability,
-                  card: callComponent({ component: visualContent.capability, args: (visualContent.parameters ?? {}) as JsonObject }),
+                  slot: { section: sectionIndex, item: item.reusable_item! }, alias: visual.whole, capability: visualContent.capability, card,
                 });
+                noteOpeningSettled(sectionIndex, actionPath, visualContent.capability, (visualContent.parameters ?? {}) as Record<string, unknown>, card);
               }
             }
             if (visual.card && !existing) cardSteps.set(visual, 0);
@@ -1108,6 +1149,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               const counted = planLessonSet(definition, entry.card, partner.parameter, first);
               const switched = planLessonSet(definition, counted.card, item.parameter, value);
               if (switched.card.args[partner.parameter] !== partnerValue) throw new Error("the switch does not give the value written with it");
+              noteSetEffect(sectionIndex, actionPath, item.card, String(item.parameter), value, entry.card, switched.card);
               entry.card = switched.card;
             } catch { first = undefined; }
             if (first !== undefined) {
@@ -1120,6 +1162,9 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
           }
           const change = planLessonSet(definition, entry.card, item.parameter, value,
             (at, message) => fail("LESSON_PLAN_COMPONENT_SET", `${actionPath}.${at === "value" ? field : "parameter"}`, message, entry.capability));
+          const slotKey = `${item.card.section}:${item.card.item}`;
+          noteSetEffect(sectionIndex, actionPath, item.card, String(item.parameter), value, entry.card, change.card, reExpressedHere.has(`${slotKey}:${String(item.parameter)}`));
+          for (const name of reExpressed ?? []) reExpressedHere.add(`${slotKey}:${name}`);
           entry.card = change.card;
           actions.push({ do: "set", target: `${entry.alias}.${item.parameter}`, value, ...when } as AuthoringAction);
         } else if (item.action === "card_add") {
@@ -1706,7 +1751,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   return { lesson: applyLessonOpeningPolicy(lesson, options.opening_policy ?? (options.construction_rules === "explicit-v1" ? { kind: "title" } : { kind: "preserve" })), resolved, plugins: lessonPlanPlugins(plan), view_adjustments: viewAdjustments, program_adjustments: programAdjustments,
     ...(cardMovesPlayed.length ? { card_moves: cardMovesPlayed } : {}), ...(withoutNumbers.size ? { pictures_without_numbers: [...withoutNumbers.values()] } : {}), ...(cardPracticesBuilt.length ? { card_practices: cardPracticesBuilt } : {}),
     ...(cardAddsKept.length ? { card_adds: cardAddsKept } : {}),
-    ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card) })) } : {}) };
+    ...(componentCards.size ? { component_cards: [...componentCards.values()].map((entry) => ({ card: { ...entry.slot }, component: entry.capability, args: structuredClone(entry.card.args), learner_range: routeBLearnerRange(entry.capability, entry.card), facts: routeBCardFacts(entry.card), ...(() => { const live = routeBLiveSets(entry.capability, entry.card); return live ? { live_sets: live } : {}; })() })) } : {}) };
 }
 
 /** The alias of the result card (C1). */

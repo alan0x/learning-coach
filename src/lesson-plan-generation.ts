@@ -27,6 +27,7 @@ import {
   assembleLessonPlan,
   matchLessonPlanCapability,
   validateLessonPlanOutline,
+  recipeTakesSecondCard,
   type LessonPlan,
   type LessonPlanApproach,
   type LessonPlanCapability,
@@ -143,7 +144,7 @@ export interface GenerateLessonPlanOptions {
     error: { code: string; path?: string; message: string };
   }) => void | Promise<void>;
   on_program_adjustment?: (event: {
-    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | "practice_not_requested" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
+    kind: "visual_removed" | "visual_parameters_requested" | "math_annotation_left_out" | "sections_removed" | "reusable_item_added" | "duplicate_board_item_removed" | "number_interaction_removed" | "answer_activity_removed" | "card_practice_removed" | "plot_binding_rebuilt" | "plot_control_removed" | "plot_view_adjusted" | "component_set_left_out" | "component_set_reordered" | "component_set_settled" | "component_set_no_change" | "component_opening_settled" | "board_item_unfilled" | "model_number_removed" | "number_declaration" | "card_answer_noted" | "practice_not_requested" | DirectorFactNote["kind"] | CompiledLessonPlan["program_adjustments"][number]["kind"];
     section: number;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
     moment?: number;
@@ -235,7 +236,7 @@ const ROUTE_B_OUTLINE_PROMPT = [
   `只返回符合响应 Schema 的 JSON。`,
 ].join("\n");
 const ROUTE_B_PARAMETER_LINE = `- 组件的 content.parameters 按它的说明（Parameters）写：必需的都写，可选的需要时才写；不写说明里没有的参数。列表参数（a list，如 rows）依次是各行，程序按顺序把它们命名为 r1、r2…。`;
-const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数。`;
+const ROUTE_B_SETS_LINE = `- sets 改变板上一张组件卡片的一个参数：course_visual 是哪张卡片，parameter 是参数的名字（列表中一行的一个字段写 列表名.行名.字段名，如 rows.r2.value），值按参数的类型写在 number（数）、on（true/false）或 choice（选项）中。数逐渐变到新值，其余立即切换；连续演示承接卡片此刻的参数；值已是此刻的值则不写。visuals_for_section 里卡片的 now 是它此刻的参数；有 sets_change 时，sets 此刻只能改变这张卡片的这几项。`;
 // A practice on a component card (Phase 2A; owner 2026-12-06, decision 3): facts the model states, the program checks.
 const ROUTE_B_PRACTICE_LINE = `- 课中教师演示，学生不动手。课后练习不是每节都要有；要留练习时写在 component_activities：course_visual 是哪张卡片，parameter 和值的写法与 sets 相同，是学生课后要把卡片改成的样子；goal 写要做的题；练习打开时，程序在卡片的控件里标出要改的那一项。练习按顺序做，每道题打开时卡片回到课结束时的参数，再加上这张卡片上前面各题的目标；那时卡片已显示的值不算练习。visuals_for_section 里卡片的 learner_range 是学生此刻能把各参数设成的值（from 到 to，每次 step；或 choices 之一）。`;
 // The lesson's last section (owner, 2026-12-07, C(a)): a target's invitation is its own field, which the program says after
@@ -4010,7 +4011,7 @@ export function withdrawSectionVisual(
     // A later card of a kind whose cards each state their own question (`second_card`: the times-ten card) stays when an
     // earlier one goes: its section keeps the kind (it is then the lesson's first card of it).
     // With `only`, a card of the kind kept beside it keeps the kind wherever it is created or used.
-    const keepsKind = ((LESSON_PLAN_CAPABILITY_REGISTRY[capability as keyof typeof LESSON_PLAN_CAPABILITY_REGISTRY] as { second_card?: boolean } | undefined)?.second_card === true
+    const keepsKind = (recipeTakesSecondCard(capability)
       && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability && visual.create_section === offset + 1))
       || (only !== undefined && visuals.some((visual, index) => !dropped.has(index + 1) && visual.capability === capability
         && (visual.create_section === offset + 1 || visual.use_sections.includes(offset + 1))));
@@ -5325,8 +5326,12 @@ export async function generateLessonPlanWithModel(
         // Each answer with the value a typed question names it by (`card_answer`), and what an opening can write on the card
         // beside the learner's range (owner 2026-12-15, A and B).
         const answers = routeBAnswers(visual.capability, index + 1);
+        // What a set changes on this card now, given only where that is fewer than the card's settable parameters (Phase 3
+        // fidelity fix 3: a balance whose question has no steps takes no `step`), from OLL's own limits (`routeBLiveSets`).
+        const setsChange = compiled?.live_sets;
         return compiled ? {
           now: routeBArgsNow(visual.capability, compiled.args),
+          ...(setsChange ? { sets_change: setsChange } : {}),
           ...(Object.keys(compiled.learner_range ?? {}).length ? { learner_range: compiled.learner_range } : {}),
           ...(routeBOpeningRange(visual.capability) ?? {}),
           ...(compiled.facts?.length ? { computed: compiled.facts } : {}),
@@ -6108,7 +6113,10 @@ export async function generateLessonPlanWithModel(
   for (const adjustment of compiled.view_adjustments) {
     // A mark, link or continued line's highlight left out (OLL 0046), or its label: its own kind.
     const mathAnnotation = /^(mark_|continues_)/u.test(adjustment.reason);
-    await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : adjustment.reason === "set_left_out" ? "component_set_left_out" : adjustment.reason === "set_reordered" ? "component_set_reordered" : "plot_view_adjusted", ...adjustment });
+    // A set OLL put back to another value than the one written, or one after which the card draws as before (Phase 3
+    // fidelity fix 3), or an opening step written at create that OLL opens at another value: each its own kind.
+    const setKind = ({ set_left_out: "component_set_left_out", set_reordered: "component_set_reordered", set_settled: "component_set_settled", set_no_change: "component_set_no_change", opening_settled: "component_opening_settled" } as const)[adjustment.reason as "set_left_out"];
+    await options.on_program_adjustment?.({ kind: mathAnnotation ? "math_annotation_left_out" : setKind ?? "plot_view_adjusted", ...adjustment });
   }
   for (const adjustment of compiled.program_adjustments) {
     await options.on_program_adjustment?.(adjustment);
