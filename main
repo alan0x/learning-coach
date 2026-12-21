@@ -25807,6 +25807,8 @@ async function callStreamingBootstrapModel(client, request) {
   try {
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
+      status = 0;
+      requestId = void 0;
       let response;
       try {
         response = await fetch(geminiStreamingEndpoint(client.endpoint), {
@@ -25992,12 +25994,16 @@ async function callStructuredModel(client, request) {
   let status = 0;
   let requestId;
   const transportHistory = [];
+  const httpRetries = [];
   let headersMs;
   try {
     let usedAttempts = 0;
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
       const attemptStartedAt = Date.now();
+      status = 0;
+      headersMs = void 0;
+      requestId = void 0;
       let response;
       try {
         response = await fetch(client.endpoint, {
@@ -26097,6 +26103,12 @@ async function callStructuredModel(client, request) {
           providerErrorMessage(body2)
         );
       }
+      httpRetries.push({
+        request_attempt: requestAttempt,
+        http_status: status,
+        headers_ms: headersMs,
+        attempt_elapsed_ms: Date.now() - attemptStartedAt
+      });
       const retryAfterSeconds = Number(response.headers.get("retry-after"));
       const requestedDelayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? Math.min(retryAfterSeconds * 1e3, 1e4) : Math.min(1e3 * 2 ** (requestAttempt - 1), 4e3);
       const delayMs = Math.min(requestedDelayMs, timeoutUntil(deadlineAt, request.label));
@@ -26144,6 +26156,7 @@ async function callStructuredModel(client, request) {
       response_bytes: Buffer.byteLength(body2),
       ...headersMs === void 0 ? {} : { headers_ms: headersMs },
       ...transportHistory.length ? { transport_history: transportHistory } : {},
+      ...httpRetries.length ? { http_retries: httpRetries } : {},
       elapsed_ms: Date.now() - startedAt,
       ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
       ...request.lessonPlanSection === void 0 ? {} : { lesson_plan_section: request.lessonPlanSection },
@@ -26172,6 +26185,7 @@ async function callStructuredModel(client, request) {
       elapsed_ms: Date.now() - startedAt,
       headers_received: status !== 0,
       ...transportHistory.length ? { transport_history: transportHistory } : {},
+      ...httpRetries.length ? { http_retries: httpRetries } : {},
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
       ...surfacedError instanceof ToolExecutionError && surfacedError.providerMessage ? { provider_error_message: surfacedError.providerMessage } : {},
       ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},

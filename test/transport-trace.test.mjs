@@ -21,7 +21,8 @@ async function withEnv(values, run) {
 const request = (label = "lesson-plan-section") => ({ label, turnId: "transport-test", prompt: "Return ok", systemPrompt: "JSON only", responseSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } });
 const OK = JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: '{"ok":true}' }] } }] });
 
-// steps: one per request: "ok", "fin" (close before headers), "rst", "partial" (headers, half a body, close), "hang".
+// steps: one per request: "ok", "503", "400", "fin" (close before headers), "rst", "partial" (headers, half a body,
+// close), "hang".
 async function fixture(steps, env, run) {
   let served = 0;
   const server = createServer((req, res) => {
@@ -32,8 +33,9 @@ async function fixture(steps, env, run) {
       if (step === "rst") return setTimeout(() => req.socket.resetAndDestroy(), 20);
       if (step === "hang") return;
       if (step === "partial") { res.writeHead(200, { "content-type": "application/json" }); res.write(OK.slice(0, 20)); return setTimeout(() => req.socket.destroy(), 20); }
-      res.writeHead(step === "503" ? 503 : 200, { "content-type": "application/json", "retry-after": "0.001" });
-      res.end(step === "503" ? '{"error":{"message":"busy"}}' : OK);
+      const code = step === "503" ? 503 : step === "400" ? 400 : 200;
+      res.writeHead(code, { "content-type": "application/json", "retry-after": "0.001" });
+      res.end(code === 200 ? OK : `{"error":{"message":"${code === 503 ? "busy" : "bad request"}"}}`);
     });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -170,4 +172,63 @@ test("a success records its time to headers; HTTP retry policy is unchanged", as
   assert.ok(Number.isInteger(completed.headers_ms));
   assert.equal(completed.transport_history, undefined, "an HTTP error reply is not a transport failure");
   assert.equal(events().some((e) => e.stage === "model-transport"), false);
+});
+
+// Final-attempt diagnostics (2026-12-20 review): the model-call line's http_status and headers_received describe the
+// final attempt only; a retried HTTP reply before it is listed in http_retries, transport failures in transport_history.
+test("a retried 503 followed by a close before headers: the final line reports no status and no headers", async (t) => {
+  const events = capture(t);
+  await fixture(["503", "fin"], { OLL_MODEL_REQUEST_ATTEMPTS: "2" }, async (served) => {
+    await assert.rejects(callStructuredModel(await createStructuredModelClient(), request()), { code: "GEMINI_TRANSPORT_FAILED" });
+    assert.equal(served(), 2, "HTTP retry policy unchanged: the 503 is retried once");
+  });
+  const transport = events().filter((e) => e.stage === "model-transport");
+  assert.deepEqual(transport.map((e) => [e.status, e.request_attempt, e.phase, e.headers_received]), [["failed", 2, "before_headers", false]]);
+  const failed = events().find((e) => e.stage === "model-call" && e.status === "failed");
+  assert.equal(failed.http_status, null, "the final attempt returned no HTTP status");
+  assert.equal(failed.headers_received, false, "the final attempt received no headers");
+  assert.equal(failed.error_code, "GEMINI_TRANSPORT_FAILED");
+  assert.deepEqual(failed.http_retries.map((r) => [r.request_attempt, r.http_status]), [[1, 503]]);
+  assert.ok(Number.isInteger(failed.http_retries[0].headers_ms));
+  assert.deepEqual(failed.transport_history.map((h) => [h.request_attempt, h.phase, h.headers_received]), [[2, "before_headers", false]]);
+  assertSanitized(failed);
+});
+
+test("a close before headers followed by success: the final line reports the success's status and headers", async (t) => {
+  const events = capture(t);
+  await fixture(["fin", "ok"], { OLL_MODEL_REQUEST_ATTEMPTS: "2" }, async (served) => {
+    assert.equal(await callStructuredModel(await createStructuredModelClient(), request()), '{"ok":true}');
+    assert.equal(served(), 2);
+  });
+  const completed = events().find((e) => e.stage === "model-call" && e.status === "completed");
+  assert.equal(completed.http_status, 200);
+  assert.equal(completed.request_attempts, 2);
+  assert.ok(Number.isInteger(completed.headers_ms));
+  assert.deepEqual(completed.transport_history.map((h) => [h.request_attempt, h.phase]), [[1, "before_headers"]]);
+  assert.equal(completed.http_retries, undefined);
+});
+
+test("ordinary requests keep their final-line status: success, retried success, exhausted 503, plain 400", async (t) => {
+  const cases = [
+    [["ok"], 1, { status: "completed", http_status: 200, http_retries: [] }],
+    [["503", "ok"], 2, { status: "completed", http_status: 200, http_retries: [[1, 503]] }],
+    [["503", "503"], 2, { status: "failed", http_status: 503, headers_received: true, http_retries: [[1, 503]], error: true }],
+    [["400"], 1, { status: "failed", http_status: 400, headers_received: true, http_retries: [], error: true }],
+  ];
+  for (const [steps, servedCount, want] of cases) {
+    const events = capture(t);
+    await fixture(steps, { OLL_MODEL_REQUEST_ATTEMPTS: "2" }, async (served) => {
+      const call = callStructuredModel(await createStructuredModelClient(), request());
+      if (want.error) await assert.rejects(call); else assert.equal(await call, '{"ok":true}');
+      assert.equal(served(), servedCount, steps.join(","));
+    });
+    t.mock.restoreAll();
+    const last = events().filter((e) => e.stage === "model-call" && e.status !== "started").at(-1);
+    assert.equal(last.status, want.status, steps.join(","));
+    assert.equal(last.http_status, want.http_status, steps.join(","));
+    if (want.headers_received !== undefined) assert.equal(last.headers_received, want.headers_received, steps.join(","));
+    assert.deepEqual((last.http_retries ?? []).map((r) => [r.request_attempt, r.http_status]), want.http_retries, steps.join(","));
+    assert.equal(last.transport_history, undefined, steps.join(","));
+    assert.equal(events().some((e) => e.stage === "model-transport"), false, steps.join(","));
+  }
 });

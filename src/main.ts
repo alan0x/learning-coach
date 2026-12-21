@@ -1861,6 +1861,9 @@ async function callStreamingBootstrapModel(
   try {
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
+      // The current attempt's status only: a retried HTTP reply must not be reported for a later transport failure.
+      status = 0;
+      requestId = undefined;
       let response: Response;
       try {
         response = await fetch(geminiStreamingEndpoint(client.endpoint), {
@@ -2087,12 +2090,20 @@ export async function callStructuredModel(
   // Sanitized per-attempt transport history (transport-facts.ts): kept on the call's final trace line, so a later
   // timeout or success still shows the transport failures before it.
   const transportHistory: Array<Record<string, unknown>> = [];
+  // Retried HTTP error replies (429, 5xx), kept apart from transport failures; the final line's http_status and
+  // headers fields describe the final attempt only.
+  const httpRetries: Array<Record<string, unknown>> = [];
   let headersMs: number | undefined;
   try {
     let usedAttempts = 0;
     for (let requestAttempt = 1; requestAttempt <= client.requestAttempts; requestAttempt += 1) {
       usedAttempts = requestAttempt;
       const attemptStartedAt = Date.now();
+      // Status, header time and request id describe the current attempt only: an earlier attempt's retried HTTP reply
+      // is kept in httpRetries, so a later failure before headers is not reported with the earlier status.
+      status = 0;
+      headersMs = undefined;
+      requestId = undefined;
       let response: Response;
       try {
         response = await fetch(client.endpoint, {
@@ -2206,6 +2217,12 @@ export async function callStructuredModel(
           providerErrorMessage(body),
         );
       }
+      httpRetries.push({
+        request_attempt: requestAttempt,
+        http_status: status,
+        headers_ms: headersMs,
+        attempt_elapsed_ms: Date.now() - attemptStartedAt,
+      });
       const retryAfterSeconds = Number(response.headers.get("retry-after"));
       const requestedDelayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
         ? Math.min(retryAfterSeconds * 1000, 10_000)
@@ -2262,6 +2279,7 @@ export async function callStructuredModel(
       response_bytes: Buffer.byteLength(body),
       ...(headersMs === undefined ? {} : { headers_ms: headersMs }),
       ...(transportHistory.length ? { transport_history: transportHistory } : {}),
+      ...(httpRetries.length ? { http_retries: httpRetries } : {}),
       elapsed_ms: Date.now() - startedAt,
       ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
       ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
@@ -2299,6 +2317,7 @@ export async function callStructuredModel(
       elapsed_ms: Date.now() - startedAt,
       headers_received: status !== 0,
       ...(transportHistory.length ? { transport_history: transportHistory } : {}),
+      ...(httpRetries.length ? { http_retries: httpRetries } : {}),
       error_code: surfacedError instanceof ToolExecutionError ? surfacedError.code : "MODEL_RESPONSE_FAILED",
       ...(surfacedError instanceof ToolExecutionError && surfacedError.providerMessage
         ? { provider_error_message: surfacedError.providerMessage } : {}),
