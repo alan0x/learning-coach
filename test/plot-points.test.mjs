@@ -95,9 +95,32 @@ test("a dragged point keeps its label, is refused on several curves, and on a cu
 
 test("points the program cannot draw are refused, never dropped", async () => {
   refused(await generate(reply({ formula: "x^2", points: [{ slider: "n1" }] })), /no lesson numbers/u);
-  refused(await generate(reply({ formula: "x^2", points: [{ x: 1, y: 1 }, { slider: "n1" }], numbers: [[1, -3, 3, "x"]] })), /all fixed .* or all dragged/u);
+  refused(await generate(reply({ formula: "x^2", points: [{ x: 1, y: 2 }, { slider: "n1" }], numbers: [[2, -3, 3, "x"]] })), /gives y = 1 at x = 1, not 2/u);
+  refused(await generate(reply({ formula: "sqrt(x)", points: [{ x: -1, y: 0 }, { slider: "n1" }], numbers: [[2, 0, 4, "x"]] })), /no value at x = -1/u);
   refused(await generate(reply({ formula: "x^2", points: [{ x: 1 }] })), /either \{x, y\}/u);
   refused(await generate(reply({ formula: "sqrt(x)", points: [{ x: -4, y: 0 }] })), /no value at x = -4/u);
   refused(await generate(reply({ formula: "3*x - 2", points: [{ x: 1, y: 1 }], marks: ["slope_triangle"] })), /slope triangle needs two points/u);
   refused(await generate(reply({ pieces: [{ formula: "x", x_to: 1, ends: "()" }, { formula: "1", x_from: 1, ends: "[)" }], points: [{ x: 0, y: 0 }] })), /piecewise function takes no points/u);
+});
+
+test("one fixed point and one dragged point: the secant runs from the fixed point, checked against the curve (Phase 3 C16, fix 1)", async () => {
+  // C16's first plan in both arms: P(1, 1) fixed, Q dragged by n1, with the slope triangle.
+  const { lesson, rejected } = await generate(reply({ formula: "x^2", points: [{ x: 1, y: 1, label: "A(1, 1)" }, { slider: "n1", label: "B(x, x²)" }],
+    numbers: [[2, 0, 3, "x"]], marks: ["slope_triangle"], animations: [[1, 1.5], [1, 1.1], [1, 1.01]] }));
+  assert.ok(lesson, rejected.join(" | "));
+  const content = plot(lesson);
+  assert.equal(content.measurement, "secant");
+  // The fixed point first (Δx and Δy from it), at a constant x whose y follows the curve; the dragged one bound to n1.
+  assert.deepEqual(content.points.slice(0, 2).map((point) => [point.as, point.label, point.x, point.y]), [["moving-point", "A(1, 1)", 1, 1], ["second-point", "B(x, x²)", 2, 4]]);
+  const binding = (target) => content.bindings.find((each) => each.target === target)?.expression;
+  assert.equal(binding("moving-point.x"), "1");
+  assert.match(binding("second-point.x"), /number_01/u);
+  // No program B two units to the right: two points only.
+  assert.equal(content.points.filter((point) => /point/u.test(point.as)).length, 2);
+  // Unlabelled: the fixed point is P, the dragged one Q.
+  const plain = await generate(reply({ formula: "x^2", points: [{ slider: "n1" }, { x: 1, y: 1 }], numbers: [[2, 0, 3, "x"]] }));
+  assert.ok(plain.lesson, plain.rejected.join(" | "));
+  assert.deepEqual(plot(plain.lesson).points.slice(0, 2).map((point) => [point.label, point.x]), [["P", 1], ["Q", 2]]);
+  // Without marks the two points still measure their secant (as two dragged points do).
+  assert.equal(plot(plain.lesson).measurement, "secant");
 });

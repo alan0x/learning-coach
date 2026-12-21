@@ -173,7 +173,10 @@ const asMainAfterClassLine = (line) => {
   }
   return line;
 };
-const withoutDirectorLines = (text) => text.split("\n").map(asMainAfterClassLine).filter((line) => !line.startsWith("- first_section.thinking_question ")
+// Phase 3 fidelity fixes (2026-12-20): the plot's fixed-and-dragged line and the sets line's sets_change, as main wrote them.
+const FIDELITY_PHRASES = ["一个固定点和一个拖的点可以同写，割线和 Δx、Δy 从固定点量到拖的点；", "；有 sets_change 时，sets 此刻只能改变这张卡片的这几项"];
+const asMainFidelity = (line) => FIDELITY_PHRASES.reduce((text, phrase) => text.replace(phrase, ""), line);
+const withoutDirectorLines = (text) => text.split("\n").map(asMainAfterClassLine).map(asMainFidelity).filter((line) => !line.startsWith("- first_section.thinking_question ")
   && !line.startsWith("- outline.practice_requested：")
   && !line.startsWith("- approaches 当存在多种合理解法或讲解思路时，")
   && !line.startsWith("- close.result 是本课最后得出的结果或结论，")

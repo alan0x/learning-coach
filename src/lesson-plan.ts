@@ -2,7 +2,7 @@ import { compileMathExpression, isSimplestFraction, parseNumericAnswer } from "o
 
 import { PLUGIN_RECIPE_REGISTRY } from "./plugins/index.js";
 import { RECIPE_HOOKS, type RecipeValidationContext } from "./plugins/hooks.js";
-import { ROUTE_B_TARGET_TERM_NAMES } from "./plugins/route-b.js";
+import { ROUTE_B_SECOND_CARD, ROUTE_B_TARGET_TERM_NAMES } from "./plugins/route-b.js";
 export const LESSON_PLAN_VERSION = "0.1" as const;
 
 export { PROCESS_DIAGRAM_CONTRACT } from "./plugins/shared.js";
@@ -117,10 +117,11 @@ export function recipeGuidance(capability: string, offered: Iterable<string>): s
 
 /**
  * Whether a recipe's kind takes a second card in a later section: one that states its own question as the first does
- * (`second_card`: the trade, make-ten and times-ten cards).
+ * (`second_card`: the trade, make-ten and times-ten cards), or a route B component that takes one (`ROUTE_B_SECOND_CARD`:
+ * the balance, fix 5).
  */
 export function recipeTakesSecondCard(capability: string | undefined): boolean {
-  return recipeEntry(capability)?.second_card === true;
+  return recipeEntry(capability)?.second_card === true || (capability !== undefined && ROUTE_B_SECOND_CARD.has(capability));
 }
 
 /**

@@ -575,8 +575,17 @@ function lowerPoints(parameters: Record<string, unknown>, numberCount: number): 
     }
     return { kind: "moving" as const, number, ...(label ? { label } : {}) };
   });
-  if (items.some((item) => item.kind === "fixed") && items.some((item) => item.kind === "moving")) {
-    fail("LESSON_PLAN_POINT", path, "the points of one plot are all fixed ({x, y}) or all dragged ({slider}), not both");
+  // One fixed point and one dragged point (2026-12-20, Phase 3 fidelity fix 1): a secant from a point that stays to one
+  // that moves, the derivative's P and Q. Both models asked for it in C16's first plan; refusing it lost P on retry.
+  // The dragged point goes to sample_x_numbers as any dragged point does, and the fixed point stays in points for the
+  // compiler's checks against the curve; the compiler draws the secant from the fixed point.
+  const fixedItem = items.find((item) => item.kind === "fixed"), movingItem = items.find((item) => item.kind === "moving");
+  if (fixedItem && movingItem) {
+    const { kind: _kind, ...point } = fixedItem;
+    parameters.points = [point];
+    parameters.sample_x_numbers = [(movingItem as { number: number }).number];
+    if (movingItem.label !== undefined) parameters.sample_labels = [movingItem.label];
+    return true;
   }
   if (items[0]!.kind === "moving") {
     const numbers = items.map((item) => (item as { number: number }).number);

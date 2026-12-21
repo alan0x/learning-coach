@@ -240,7 +240,9 @@ test("algebra and area: four components joined to route B after the measuring to
     // can change is in the sets line with its meaning, kind and field, and nothing else of the program's is.
     const [inParameters, setsLine = ""] = guidance.split(" What a lesson's sets can change: ");
     for (const parameter of definitionOf(component).signature.filter((each) => each.program && !rowFieldNames(component).has(each.name))) {
-      assert.doesNotMatch(inParameters, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
+      // But a card's opening step (fix 6, 2026-12-20): a create may write it, so Parameters says what it opens on.
+      if (api.ROUTE_B_OPENING_STEP[component] === parameter.name) assert.match(inParameters, new RegExp(`(^|[^_a-z])${parameter.name}: [^|]*left out, the new card shows every step \\(its last\\); 0, it opens at the start`, "u"), `${component} ${parameter.name} opening`);
+      else assert.doesNotMatch(inParameters, new RegExp(`(^|[^_a-z])${parameter.name}: `, "u"), `${component} ${parameter.name}`);
       // The learner's alone (OLL decision 0042 §20: the balance's takes and division) is in no line of the request.
       if (parameter.access === "adjustable" && parameter.model === "none") assert.doesNotMatch(guidance, new RegExp(`(^|[^_a-z.])${parameter.name}: `, "u"), `${component} ${parameter.name} never told`);
       else if (parameter.access === "adjustable") assert.ok(setsLine.includes(`${parameter.name}: ${parameter.meaning.replace(/^the program's: /u, "")} [`), `${component} ${parameter.name} in the sets line`);
@@ -319,9 +321,14 @@ test("the request schemas: a branch per question where a field belongs to one; t
   assert.deepEqual(unmatched, ["missing 0 0", "solve 0 0"]);
   assert.deepEqual(overlapping, []);
   // No program field is a property of any branch (by place: a term's x is a row field, not the tiles' length).
+  // A card's opening step (fix 6) is, as an optional integer in every branch; never required.
   for (const component of NEW) for (const parameter of definitionOf(component).signature.filter((each) => each.program)) {
     const schema = parameters(component);
-    for (const branch of schema.anyOf ?? [schema]) assert.equal(parameter.name in branch.properties, false, `${component} ${parameter.name}`);
+    const opening = api.ROUTE_B_OPENING_STEP[component] === parameter.name;
+    for (const branch of schema.anyOf ?? [schema]) {
+      assert.equal(parameter.name in branch.properties, opening, `${component} ${parameter.name}`);
+      if (opening) { assert.deepEqual(branch.properties[parameter.name], { type: "integer" }, `${component} ${parameter.name}`); assert.equal((branch.required ?? []).includes(parameter.name), false); }
+    }
   }
 });
 
