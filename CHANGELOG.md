@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.50.0 - 2026-12-23
+
 - **Reading handwritten worksheet answers** (`learning.worksheet.transcribe`, tool `oll_transcribe_worksheet`; no paid call). A background action that copies a child's answers from one image of numbered boxes and says how sure each reading is. Grading is the host's.
   - **Blind.** The request (`octos.worksheet-transcription-request` v1) names the worksheet, the submission and the boxes (`item_id`, `label`, `answer_format`, and `blanks` for a row). Any other field, an answer above all, is refused before a model is called. The model is told nothing about the questions, not even which boxes to expect: every request differs only in the image. The program matches the printed numbers it reports, so a server that drops the image without a word gives no readings instead of invented ones.
   - **Literal.** Mistakes are copied. A correction in the box caps the confidence at medium, another possible reading at low. A partly read row, two readings of one box or a doubtful character is `unclear`; a box the reply leaves out is `service_error`.
