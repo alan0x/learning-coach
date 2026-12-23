@@ -314,6 +314,11 @@ export interface StructuredModelRequest {
     | "teach-ink-to-math"
     | "teach-review"
     | "worksheet-transcription";
+  /**
+   * The request holds a child's handwriting. Nothing the provider sends back is logged, traced or put in an error: a
+   * refusal can repeat the whole image.
+   */
+  confidential?: true;
   turnId: string;
   systemPrompt: string;
   prompt: string;
@@ -339,6 +344,8 @@ class ToolExecutionError extends Error {
     readonly partialResponse?: string,
     /** The provider's own message for a refused request (`error.message` of its body), for the trace. */
     readonly providerMessage?: string,
+    /** The provider refused the image. Told apart where the reply is read, for a confidential request keeps no text. */
+    readonly imageRefused = false,
   ) {
     super(message);
     this.name = "ToolExecutionError";
@@ -2078,6 +2085,8 @@ export async function callStructuredModel(
   client: StructuredModelClient,
   request: StructuredModelRequest,
 ): Promise<string> {
+  // What may be said of an error: for a confidential request only its kind, for its text can hold what was sent.
+  const errorText = (error: unknown): string => request.confidential ? (error instanceof Error ? error.name : "Error") : safeError(error);
   if (request.label === "lesson-plan-bootstrap" && modelProvider(client) === "vertex") {
     return callStreamingBootstrapModel(client, request);
   }
@@ -2173,7 +2182,7 @@ export async function callStructuredModel(
           label: request.label,
           status: canRetry ? "retrying" : "failed",
           ...(transportCode ? { transport_code: transportCode } : {}),
-          error: safeError(error),
+          error: errorText(error),
           ...attemptFacts,
           ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
           ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
@@ -2183,7 +2192,7 @@ export async function callStructuredModel(
           if (cancelled || timeoutError) throw error;
           throw new ToolExecutionError(
             providerErrorCode(provider, "TRANSPORT_FAILED"),
-            `${providerName} ${request.label} transport failed${transportCode ? ` (${transportCode})` : ""}: ${safeError(error)}`,
+            `${providerName} ${request.label} transport failed${transportCode ? ` (${transportCode})` : ""}: ${errorText(error)}`,
           );
         }
         const delayMs = Math.min(
@@ -2225,7 +2234,7 @@ export async function callStructuredModel(
             turn_id: request.turnId,
             label: request.label,
             status: "failed",
-            error: safeError(error),
+            error: errorText(error),
             ...bodyFacts,
             ...(request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {}),
             ...(request.lessonPlanSection === undefined ? {} : { lesson_plan_section: request.lessonPlanSection }),
@@ -2238,6 +2247,9 @@ export async function callStructuredModel(
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
         const code = requestErrorCode(provider, status, body);
+        if (request.confidential) {
+          throw new ToolExecutionError(code, `${providerName} ${request.label} failed (${status})`, undefined, undefined, isVisionRefusal(providerErrorMessage(body) ?? body));
+        }
         throw new ToolExecutionError(
           code,
           `${providerName} ${request.label} failed (${status}): ${clipped(body, MAX_ERROR_BODY_LENGTH)}`,
@@ -2264,7 +2276,7 @@ export async function callStructuredModel(
     } catch (error) {
       throw new Error(`${providerName} returned a non-JSON API response: ${(error as Error).message}`);
     }
-    if (process.env.OLL_DEBUG_GENERATION === "1") {
+    if (process.env.OLL_DEBUG_GENERATION === "1" && !request.confidential) {
       writeStderr(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
     const replyText = geminiResponseContent(payload, provider);
@@ -2292,7 +2304,7 @@ export async function callStructuredModel(
       ...(provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {}),
       request_attempts: usedAttempts,
       ...(requestId ? { request_id: requestId } : {}),
-      ...(firstCandidate.finishReason === undefined ? {} : { finish_reason: firstCandidate.finishReason }),
+      ...(firstCandidate.finishReason === undefined || request.confidential ? {} : { finish_reason: firstCandidate.finishReason }),
       ...(metric("promptTokenCount") === undefined ? {} : { prompt_tokens: metric("promptTokenCount") }),
       ...(metric("candidatesTokenCount") === undefined ? {} : { candidate_tokens: metric("candidatesTokenCount") }),
       ...(metric("thoughtsTokenCount") === undefined ? {} : { thought_tokens: metric("thoughtsTokenCount") }),
@@ -2303,7 +2315,7 @@ export async function callStructuredModel(
         ? {}
         : { total_tokens: metric("totalTokenCount") }),
       ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
-      ...(typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {}),
+      ...(typeof root.abortMessage === "string" && !request.confidential ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
       ...(headersMs === undefined ? {} : { headers_ms: headersMs }),
       ...(transportHistory.length ? { transport_history: transportHistory } : {}),
@@ -2332,6 +2344,9 @@ export async function callStructuredModel(
             ? `The lesson generation time budget was exhausted during ${request.label}`
             : `${providerName} ${request.label} exceeded its request timeout`,
         )
+      // Any other error is raised while a reply is read, and may quote it.
+      : request.confidential && !(error instanceof ToolExecutionError && error.message.startsWith(`${providerName} ${request.label} failed (`))
+      ? new ToolExecutionError(error instanceof ToolExecutionError ? error.code : "MODEL_RESPONSE_FAILED", `${providerName} ${request.label} gave no usable reply`)
       : error;
     stageLog({
       stage: "model-call",
@@ -3136,6 +3151,9 @@ async function runTeachTool(
 
 /** How long a learner who has handed in a worksheet waits for it to be read, at most. */
 const WORKSHEET_READING_MS = 60_000;
+/** The same limit for the connection itself. A shorter one set for this server, in either variable, is kept. */
+const sooner = (client: StructuredModelClient, startedAt: number): StructuredModelClient =>
+  ({ ...client, deadlineAt: Math.min(client.deadlineAt ?? Number.POSITIVE_INFINITY, startedAt + WORKSHEET_READING_MS) });
 
 async function transcribeWorksheet(rawInput: string, startedAt: number): Promise<WorksheetTranscription> {
   const input = parseWorksheetTranscriptionInput(rawInput);
@@ -3145,13 +3163,12 @@ async function transcribeWorksheet(rawInput: string, startedAt: number): Promise
   let raw: string;
   try {
     const client = await createStructuredModelClient(resolveLessonModelRoute());
-    raw = await callStructuredModel({ ...client, deadlineAt: startedAt + WORKSHEET_READING_MS }, {
-      label: "worksheet-transcription", turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, 4_096),
+    raw = await callStructuredModel(sooner(client, startedAt), {
+      label: "worksheet-transcription", confidential: true, turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, 4_096),
       systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT, prompt: WORKSHEET_TRANSCRIPTION_PROMPT, responseSchema: WORKSHEET_TRANSCRIPTION_SCHEMA, media,
     });
   } catch (error) {
-    const refusal = error instanceof ToolExecutionError ? error.providerMessage ?? error.message : "";
-    throw new WorksheetTranscriptionError(isVisionRefusal(refusal) ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
+    throw new WorksheetTranscriptionError(error instanceof ToolExecutionError && error.imageRefused ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
   }
   return parseWorksheetTranscriptionReply(raw, input);
 }

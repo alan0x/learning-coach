@@ -65,7 +65,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const LABEL = /^[A-Za-z0-9]{1,4}$/;
 const FORMATS: readonly WorksheetAnswerFormat[] = ["number", "fraction", "row"];
 const CONFIDENCES: readonly WorksheetConfidence[] = ["high", "medium", "low"];
-const MAX_ITEMS = 10;
+const MAX_ITEMS = 16;
 const MAX_BLANKS = 6;
 const MAX_TEXT = 64;
 
@@ -80,7 +80,10 @@ export function parseWorksheetTranscriptionInput(raw: string): WorksheetTranscri
     if (other !== undefined) refuse(`${what} has a field that is not part of the request: ${other.slice(0, 64)}`);
   };
   only(value, ["format", "version", "worksheet_id", "submission_id", "items", "worksheet_media"], "The worksheet request");
-  if (value.format !== "octos.worksheet-transcription-request" || value.version !== 1) refuse("Unknown worksheet request format");
+  // The action's own schema sets the format; the tool's leaves it out, so a chat model that finds the tool is stopped
+  // here, before a model is called. Octos has no way to keep an action's tool from chats: one with `contexts` is refused
+  // to the action as well.
+  if (value.format !== "octos.worksheet-transcription-request" || value.version !== 1) refuse("Not a request of the learning.worksheet.transcribe action");
   const id = (candidate: unknown, what: string): string => typeof candidate === "string" && ID.test(candidate) ? candidate : refuse(`${what} is invalid`);
   if (typeof value.worksheet_media !== "string" || !value.worksheet_media.trim() || value.worksheet_media.length > 512) refuse("worksheet_media is missing");
   if (!Array.isArray(value.items) || !value.items.length || value.items.length > MAX_ITEMS) return refuse(`items must list one to ${MAX_ITEMS} questions`);
@@ -136,18 +139,23 @@ export const WORKSHEET_TRANSCRIPTION_PROMPT = "Copy the handwriting in every num
 const RANK: Record<WorksheetConfidence, number> = { high: 0, medium: 1, low: 2 };
 const atMost = (confidence: WorksheetConfidence, limit: WorksheetConfidence): WorksheetConfidence => RANK[confidence] >= RANK[limit] ? confidence : limit;
 
+/** Every field as the schema has it. A server that ignores the schema can send anything; nothing is converted. */
+const wellFormed = (box: Json): boolean => typeof box.readable === "boolean" && Array.isArray(box.texts) && box.texts.every((text) => typeof text === "string")
+  && typeof box.changed === "boolean" && typeof box.other_reading === "string" && CONFIDENCES.includes(box.confidence as WorksheetConfidence);
+
 /** What was read of one question. Anything short of a plain, complete reading is unclear or less sure, never filled in. */
 function readingOf(item: WorksheetTranscriptionItem, box: Json): WorksheetReading {
   const { item_id } = item;
   const unclear: WorksheetReading = { item_id, status: "unclear" };
-  if (box.readable !== true || !Array.isArray(box.texts)) return unclear;
-  const texts = box.texts.map((text) => typeof text === "string" ? text.trim().replace(/\s+/gu, " ") : "");
+  if (!wellFormed(box) || !box.readable) return unclear;
+  const texts = (box.texts as string[]).map((text) => text.trim().replace(/\s+/gu, " "));
   if (texts.length !== (item.blanks ?? 1) || texts.some((text) => !text || text.length > MAX_TEXT || /[?？]/u.test(text) || !/[\p{L}\p{N}]/u.test(text))) return unclear;
-  if (!CONFIDENCES.includes(box.confidence as WorksheetConfidence)) return unclear;
   let confidence = box.confidence as WorksheetConfidence;
-  if (box.changed !== false) confidence = atMost(confidence, "medium");
-  const other = typeof box.other_reading === "string" ? box.other_reading.trim() : "";
-  if (other && !texts.includes(other)) confidence = atMost(confidence, "low");
+  if (box.changed) confidence = atMost(confidence, "medium");
+  // Another reading counts as none only when it repeats the whole answer. For a row there is no telling which part it is
+  // of, so any at all makes the row uncertain, also one that equals another part.
+  const other = (box.other_reading as string).trim();
+  if (other && (texts.length > 1 || other !== texts[0])) confidence = atMost(confidence, "low");
   return { item_id, status: "read", ...(item.answer_format === "row" ? { texts } : { text: texts[0] }), confidence };
 }
 
@@ -160,7 +168,8 @@ export function parseWorksheetTranscriptionReply(raw: string, input: Pick<Worksh
   let value: unknown;
   try { value = JSON.parse(fenced ? fenced[1]! : text); } catch { throw new WorksheetTranscriptionError("WORKSHEET_REPLY_INVALID", "The reading is not JSON"); }
   if (!isRecord(value) || !Array.isArray(value.boxes)) throw new WorksheetTranscriptionError("WORKSHEET_REPLY_INVALID", "The reading lists no boxes");
-  const label = (box: Json) => String(box.label ?? "").trim().replace(/[.、．:：)）]$/u, "");
+  // Only a text is a label: ["1"] is not question 1.
+  const label = (box: Json) => typeof box.label !== "string" ? "" : box.label.trim().replace(/[.、．:：)）]$/u, "");
   const boxes = value.boxes.filter(isRecord);
   if (!input.items.some((item) => boxes.some((box) => label(box) === item.label))) {
     throw new WorksheetTranscriptionError("WORKSHEET_IMAGE_NOT_READ", "The model reported none of the numbered boxes in the image");
@@ -176,10 +185,16 @@ export function parseWorksheetTranscriptionReply(raw: string, input: Pick<Worksh
 
 const IMAGE_WORDS = /image|vision|visual|multi-?modal|inline_?data/iu;
 const REFUSAL_WORDS = /not (?:be )?(?:support|allow|accept|enabl|permit)|n't support|unsupported|unknown variant|invalid content type|no endpoints|cannot (?:read|process|accept)|not a (?:vision|multi-?modal)|text[- ]only|only (?:supports? )?text|at most 0/iu;
-/** A provider's refusal of the image, in its own words: the configured model cannot see. */
-export const isVisionRefusal = (message: string): boolean => IMAGE_WORDS.test(message) && REFUSAL_WORDS.test(message);
+/**
+ * A provider's refusal of the image, in its own words: the configured model cannot see. An image it sends back does not
+ * count as words, or any refusal that repeats the request would look like one of the image.
+ */
+export function isVisionRefusal(message: string): boolean {
+  const words = message.replace(/data:image\/[a-z+.-]+;base64,/giu, " ").replace(/[A-Za-z0-9+/_=-]{64,}/gu, " ");
+  return IMAGE_WORDS.test(words) && REFUSAL_WORDS.test(words);
+}
 
-/** What the host is told of a failure: never the provider's text, which stays in the trace. */
+/** What the host is told of a failure. The provider's text goes nowhere: it can hold the image it was sent. */
 export const FAILURE_TEXT: Record<WorksheetTranscriptionFailure, string> = {
   WORKSHEET_REQUEST_INVALID: "The worksheet request is not valid.",
   WORKSHEET_IMAGE_INVALID: "The worksheet image could not be opened.",

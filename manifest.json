@@ -516,10 +516,7 @@
     },
     {
       "name": "oll_transcribe_worksheet",
-      "description": "Copy a child's handwritten worksheet answers from one image of numbered boxes, exactly as written, with how sure each reading is. It is never given an answer, and never solves, checks or corrects anything. Invoked only by the learning.worksheet.transcribe background action.",
-      "contexts": [
-        "octos-learn-worksheet"
-      ],
+      "description": "Copy a child's handwritten worksheet answers from one image of numbered boxes, exactly as written, with how sure each reading is. It is never given an answer, and never solves, checks or corrects anything. Not for conversations: only the learning.worksheet.transcribe background action calls it, and a call without the format that action sets is refused.",
       "concurrency_class": "safe",
       "env": [
         "OLL_PROVIDER",
@@ -565,9 +562,7 @@
         "properties": {
           "format": {
             "type": "string",
-            "enum": [
-              "octos.worksheet-transcription-request"
-            ]
+            "description": "Set by the learning.worksheet.transcribe action."
           },
           "version": {
             "type": "integer",
@@ -576,15 +571,19 @@
             ]
           },
           "worksheet_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "submission_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "items": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 10,
+            "maxItems": 16,
             "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
             "items": {
               "type": "object",
@@ -596,10 +595,14 @@
               ],
               "properties": {
                 "item_id": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
                 },
                 "label": {
                   "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4,
                   "description": "The number printed beside this question's box in the image."
                 },
                 "answer_format": {
@@ -621,6 +624,8 @@
           },
           "worksheet_media": {
             "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
             "description": "Workspace-local image path injected by the trusted skill action binding."
           }
         }
@@ -1181,7 +1186,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "format": {
@@ -1197,15 +1203,17 @@
             ]
           },
           "worksheet_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
           },
           "submission_id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
           },
           "items": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 10,
+            "maxItems": 16,
             "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
             "items": {
               "type": "object",
@@ -1215,12 +1223,33 @@
                 "label",
                 "answer_format"
               ],
+              "if": {
+                "properties": {
+                  "answer_format": {
+                    "const": "row"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "blanks"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "blanks"
+                  ]
+                }
+              },
               "properties": {
                 "item_id": {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
                 },
                 "label": {
                   "type": "string",
+                  "pattern": "^[A-Za-z0-9]{1,4}$",
                   "description": "The number printed beside this question's box in the image."
                 },
                 "answer_format": {

@@ -24070,7 +24070,7 @@ var ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 var LABEL = /^[A-Za-z0-9]{1,4}$/;
 var FORMATS = ["number", "fraction", "row"];
 var CONFIDENCES = ["high", "medium", "low"];
-var MAX_ITEMS = 10;
+var MAX_ITEMS = 16;
 var MAX_BLANKS = 6;
 var MAX_TEXT = 64;
 function parseWorksheetTranscriptionInput(raw) {
@@ -24089,7 +24089,7 @@ function parseWorksheetTranscriptionInput(raw) {
     if (other !== void 0) refuse3(`${what} has a field that is not part of the request: ${other.slice(0, 64)}`);
   };
   only3(value, ["format", "version", "worksheet_id", "submission_id", "items", "worksheet_media"], "The worksheet request");
-  if (value.format !== "octos.worksheet-transcription-request" || value.version !== 1) refuse3("Unknown worksheet request format");
+  if (value.format !== "octos.worksheet-transcription-request" || value.version !== 1) refuse3("Not a request of the learning.worksheet.transcribe action");
   const id = (candidate, what) => typeof candidate === "string" && ID.test(candidate) ? candidate : refuse3(`${what} is invalid`);
   if (typeof value.worksheet_media !== "string" || !value.worksheet_media.trim() || value.worksheet_media.length > 512) refuse3("worksheet_media is missing");
   if (!Array.isArray(value.items) || !value.items.length || value.items.length > MAX_ITEMS) return refuse3(`items must list one to ${MAX_ITEMS} questions`);
@@ -24143,17 +24143,17 @@ var WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT = [
 var WORKSHEET_TRANSCRIPTION_PROMPT = "Copy the handwriting in every numbered box of this image.";
 var RANK = { high: 0, medium: 1, low: 2 };
 var atMost = (confidence, limit) => RANK[confidence] >= RANK[limit] ? confidence : limit;
+var wellFormed = (box) => typeof box.readable === "boolean" && Array.isArray(box.texts) && box.texts.every((text3) => typeof text3 === "string") && typeof box.changed === "boolean" && typeof box.other_reading === "string" && CONFIDENCES.includes(box.confidence);
 function readingOf(item, box) {
   const { item_id } = item;
   const unclear = { item_id, status: "unclear" };
-  if (box.readable !== true || !Array.isArray(box.texts)) return unclear;
-  const texts = box.texts.map((text3) => typeof text3 === "string" ? text3.trim().replace(/\s+/gu, " ") : "");
+  if (!wellFormed(box) || !box.readable) return unclear;
+  const texts = box.texts.map((text3) => text3.trim().replace(/\s+/gu, " "));
   if (texts.length !== (item.blanks ?? 1) || texts.some((text3) => !text3 || text3.length > MAX_TEXT || /[?？]/u.test(text3) || !/[\p{L}\p{N}]/u.test(text3))) return unclear;
-  if (!CONFIDENCES.includes(box.confidence)) return unclear;
   let confidence = box.confidence;
-  if (box.changed !== false) confidence = atMost(confidence, "medium");
-  const other = typeof box.other_reading === "string" ? box.other_reading.trim() : "";
-  if (other && !texts.includes(other)) confidence = atMost(confidence, "low");
+  if (box.changed) confidence = atMost(confidence, "medium");
+  const other = box.other_reading.trim();
+  if (other && (texts.length > 1 || other !== texts[0])) confidence = atMost(confidence, "low");
   return { item_id, status: "read", ...item.answer_format === "row" ? { texts } : { text: texts[0] }, confidence };
 }
 function parseWorksheetTranscriptionReply(raw, input) {
@@ -24165,7 +24165,7 @@ function parseWorksheetTranscriptionReply(raw, input) {
     throw new WorksheetTranscriptionError("WORKSHEET_REPLY_INVALID", "The reading is not JSON");
   }
   if (!isRecord(value) || !Array.isArray(value.boxes)) throw new WorksheetTranscriptionError("WORKSHEET_REPLY_INVALID", "The reading lists no boxes");
-  const label2 = (box) => String(box.label ?? "").trim().replace(/[.、．:：)）]$/u, "");
+  const label2 = (box) => typeof box.label !== "string" ? "" : box.label.trim().replace(/[.、．:：)）]$/u, "");
   const boxes = value.boxes.filter(isRecord);
   if (!input.items.some((item) => boxes.some((box) => label2(box) === item.label))) {
     throw new WorksheetTranscriptionError("WORKSHEET_IMAGE_NOT_READ", "The model reported none of the numbered boxes in the image");
@@ -24183,7 +24183,10 @@ function parseWorksheetTranscriptionReply(raw, input) {
 }
 var IMAGE_WORDS = /image|vision|visual|multi-?modal|inline_?data/iu;
 var REFUSAL_WORDS = /not (?:be )?(?:support|allow|accept|enabl|permit)|n't support|unsupported|unknown variant|invalid content type|no endpoints|cannot (?:read|process|accept)|not a (?:vision|multi-?modal)|text[- ]only|only (?:supports? )?text|at most 0/iu;
-var isVisionRefusal = (message) => IMAGE_WORDS.test(message) && REFUSAL_WORDS.test(message);
+function isVisionRefusal(message) {
+  const words3 = message.replace(/data:image\/[a-z+.-]+;base64,/giu, " ").replace(/[A-Za-z0-9+/_=-]{64,}/gu, " ");
+  return IMAGE_WORDS.test(words3) && REFUSAL_WORDS.test(words3);
+}
 var FAILURE_TEXT = {
   WORKSHEET_REQUEST_INVALID: "The worksheet request is not valid.",
   WORKSHEET_IMAGE_INVALID: "The worksheet image could not be opened.",
@@ -24689,16 +24692,18 @@ var CLIENT_TIMING_FIELDS = [
   "camera_media_bytes"
 ];
 var ToolExecutionError = class extends Error {
-  constructor(code, message, partialResponse, providerMessage) {
+  constructor(code, message, partialResponse, providerMessage, imageRefused = false) {
     super(message);
     this.code = code;
     this.partialResponse = partialResponse;
     this.providerMessage = providerMessage;
+    this.imageRefused = imageRefused;
     this.name = "ToolExecutionError";
   }
   code;
   partialResponse;
   providerMessage;
+  imageRefused;
 };
 function requireNonEmptyString(value, label2) {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -26119,6 +26124,7 @@ async function readOpenAiCompatibleReply(response, providerName, label2) {
   }
 }
 async function callStructuredModel(client, request) {
+  const errorText = (error) => request.confidential ? error instanceof Error ? error.name : "Error" : safeError(error);
   if (request.label === "lesson-plan-bootstrap" && modelProvider(client) === "vertex") {
     return callStreamingBootstrapModel(client, request);
   }
@@ -26198,7 +26204,7 @@ async function callStructuredModel(client, request) {
           label: request.label,
           status: canRetry ? "retrying" : "failed",
           ...transportCode ? { transport_code: transportCode } : {},
-          error: safeError(error),
+          error: errorText(error),
           ...attemptFacts,
           ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
           ...request.lessonPlanSection === void 0 ? {} : { lesson_plan_section: request.lessonPlanSection },
@@ -26208,7 +26214,7 @@ async function callStructuredModel(client, request) {
           if (cancelled || timeoutError) throw error;
           throw new ToolExecutionError(
             providerErrorCode(provider, "TRANSPORT_FAILED"),
-            `${providerName} ${request.label} transport failed${transportCode ? ` (${transportCode})` : ""}: ${safeError(error)}`
+            `${providerName} ${request.label} transport failed${transportCode ? ` (${transportCode})` : ""}: ${errorText(error)}`
           );
         }
         const delayMs2 = Math.min(
@@ -26243,7 +26249,7 @@ async function callStructuredModel(client, request) {
             turn_id: request.turnId,
             label: request.label,
             status: "failed",
-            error: safeError(error),
+            error: errorText(error),
             ...bodyFacts,
             ...request.lessonPlanPart ? { lesson_plan_part: request.lessonPlanPart } : {},
             ...request.lessonPlanSection === void 0 ? {} : { lesson_plan_section: request.lessonPlanSection },
@@ -26256,6 +26262,9 @@ async function callStructuredModel(client, request) {
       const retryable = status === 429 || status >= 500;
       if (!retryable || requestAttempt === client.requestAttempts) {
         const code = requestErrorCode(provider, status, body2);
+        if (request.confidential) {
+          throw new ToolExecutionError(code, `${providerName} ${request.label} failed (${status})`, void 0, void 0, isVisionRefusal(providerErrorMessage(body2) ?? body2));
+        }
         throw new ToolExecutionError(
           code,
           `${providerName} ${request.label} failed (${status}): ${clipped(body2, MAX_ERROR_BODY_LENGTH)}`,
@@ -26280,7 +26289,7 @@ async function callStructuredModel(client, request) {
     } catch (error) {
       throw new Error(`${providerName} returned a non-JSON API response: ${error.message}`);
     }
-    if (process.env.OLL_DEBUG_GENERATION === "1") {
+    if (process.env.OLL_DEBUG_GENERATION === "1" && !request.confidential) {
       writeStderr(frameRawReply({ provider: providerName, label: request.label, kind: "payload", body: payload }));
     }
     const replyText = geminiResponseContent(payload, provider);
@@ -26305,14 +26314,14 @@ async function callStructuredModel(client, request) {
       ...provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {},
       request_attempts: usedAttempts,
       ...requestId ? { request_id: requestId } : {},
-      ...firstCandidate.finishReason === void 0 ? {} : { finish_reason: firstCandidate.finishReason },
+      ...firstCandidate.finishReason === void 0 || request.confidential ? {} : { finish_reason: firstCandidate.finishReason },
       ...metric("promptTokenCount") === void 0 ? {} : { prompt_tokens: metric("promptTokenCount") },
       ...metric("candidatesTokenCount") === void 0 ? {} : { candidate_tokens: metric("candidatesTokenCount") },
       ...metric("thoughtsTokenCount") === void 0 ? {} : { thought_tokens: metric("thoughtsTokenCount") },
       ...metric("cachedContentTokenCount") === void 0 ? {} : { cached_content_tokens: metric("cachedContentTokenCount") },
       ...metric("totalTokenCount") === void 0 ? {} : { total_tokens: metric("totalTokenCount") },
       ...typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {},
-      ...typeof root.abortMessage === "string" ? { provider_abort: root.abortMessage } : {},
+      ...typeof root.abortMessage === "string" && !request.confidential ? { provider_abort: root.abortMessage } : {},
       response_bytes: Buffer.byteLength(body2),
       ...headersMs === void 0 ? {} : { headers_ms: headersMs },
       ...transportHistory.length ? { transport_history: transportHistory } : {},
@@ -26332,7 +26341,7 @@ async function callStructuredModel(client, request) {
     ) : timeoutError ? new ToolExecutionError(
       client.deadlineAt !== void 0 && Date.now() >= client.deadlineAt ? "LESSON_GENERATION_TIMEOUT" : providerErrorCode(provider, "REQUEST_TIMEOUT"),
       client.deadlineAt !== void 0 && Date.now() >= client.deadlineAt ? `The lesson generation time budget was exhausted during ${request.label}` : `${providerName} ${request.label} exceeded its request timeout`
-    ) : error;
+    ) : request.confidential && !(error instanceof ToolExecutionError && error.message.startsWith(`${providerName} ${request.label} failed (`)) ? new ToolExecutionError(error instanceof ToolExecutionError ? error.code : "MODEL_RESPONSE_FAILED", `${providerName} ${request.label} gave no usable reply`) : error;
     stageLog({
       stage: "model-call",
       ...routeTrace(client),
@@ -27005,6 +27014,7 @@ async function runTeachTool(client, tool, rawInput) {
   return { label: "teach-review", metadata: { teach_review: parseReview(raw, input) } };
 }
 var WORKSHEET_READING_MS = 6e4;
+var sooner = (client, startedAt) => ({ ...client, deadlineAt: Math.min(client.deadlineAt ?? Number.POSITIVE_INFINITY, startedAt + WORKSHEET_READING_MS) });
 async function transcribeWorksheet(rawInput, startedAt) {
   const input = parseWorksheetTranscriptionInput(rawInput);
   beginStageTrace(`worksheet-${input.submission_id}`, WORKSHEET_TRANSCRIPTION_TOOL, startedAt);
@@ -27014,8 +27024,9 @@ async function transcribeWorksheet(rawInput, startedAt) {
   let raw;
   try {
     const client = await createStructuredModelClient(resolveLessonModelRoute());
-    raw = await callStructuredModel({ ...client, deadlineAt: startedAt + WORKSHEET_READING_MS }, {
+    raw = await callStructuredModel(sooner(client, startedAt), {
       label: "worksheet-transcription",
+      confidential: true,
       turnId: `worksheet-${input.submission_id}`,
       maxTokens: Math.min(client.maxTokens, 4096),
       systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT,
@@ -27024,8 +27035,7 @@ async function transcribeWorksheet(rawInput, startedAt) {
       media
     });
   } catch (error) {
-    const refusal = error instanceof ToolExecutionError ? error.providerMessage ?? error.message : "";
-    throw new WorksheetTranscriptionError(isVisionRefusal(refusal) ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
+    throw new WorksheetTranscriptionError(error instanceof ToolExecutionError && error.imageRefused ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
   }
   return parseWorksheetTranscriptionReply(raw, input);
 }
