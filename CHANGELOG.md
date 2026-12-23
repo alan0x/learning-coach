@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Reading handwritten worksheet answers** (`learning.worksheet.transcribe`, tool `oll_transcribe_worksheet`; no paid call). A background action that copies a child's answers from one image of numbered boxes and says how sure each reading is. Grading is the host's.
+  - **Blind.** The request (`octos.worksheet-transcription-request` v1) names the worksheet, the submission and the boxes (`item_id`, `label`, `answer_format`, and `blanks` for a row). Any other field, an answer above all, is refused before a model is called. The model is told nothing about the questions, not even which boxes to expect: every request differs only in the image. The program matches the printed numbers it reports, so a server that drops the image without a word gives no readings instead of invented ones.
+  - **Literal.** Mistakes are copied. A correction in the box caps the confidence at medium, another possible reading at low. A partly read row, two readings of one box or a doubtful character is `unclear`; a box the reply leaves out is `service_error`.
+  - **Result** (`octos.worksheet-transcription` v1, in `structured_metadata.worksheet_transcription`): one reading for each question asked about, and no others; `text`, or `texts` for a row. The job keeps it, so a page that was closed can ask again.
+  - **Failures** carry `error_code` and `retryable`: `WORKSHEET_REQUEST_INVALID`, `WORKSHEET_IMAGE_INVALID`, `WORKSHEET_VISION_UNSUPPORTED`, `WORKSHEET_IMAGE_NOT_READ`, `WORKSHEET_REPLY_INVALID`, `WORKSHEET_READING_FAILED`. The provider's own text is kept nowhere, not even in the trace or with `OLL_DEBUG_GENERATION`: a refusal can repeat the whole image. What the child wrote is not in the trace either.
+  - **Strict.** A box whose fields are not of the agreed types is `unclear`, and a label that is not a text matches no question. Any other reading of a divided box makes it low, for it does not say which part it is of.
+  - **Dispatch.** The tool declares no `contexts`: Octos refuses a context-scoped tool to skill actions as well as to chats. Instead its schema does not give the request format, and a call without it is refused before a model is called.
+  - **Time.** 60 s from the start at most, or less if `OLL_TIMEOUT_MS` or `OLL_TOTAL_TIMEOUT_MS` is shorter.
+  - Not tested with a real model or real handwriting. Code: `src/worksheet-transcription.ts`; tests: `test/worksheet-transcription.test.mjs`. Lesson requests are unchanged.
+
 ## 0.49.0 - 2026-12-21
 
 - **Phase 3 Helium preset, in Coach itself** (owner, 2026-12-21; no paid call). The teaching-quality Phase 3 winning
