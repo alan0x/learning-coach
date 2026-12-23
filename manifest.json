@@ -583,7 +583,7 @@
           "items": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 16,
+            "maxItems": 40,
             "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
             "items": {
               "type": "object",
@@ -1213,7 +1213,7 @@
           "items": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 16,
+            "maxItems": 40,
             "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
             "items": {
               "type": "object",

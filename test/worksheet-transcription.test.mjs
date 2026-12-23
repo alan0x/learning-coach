@@ -100,6 +100,28 @@ test("the model gets the image and the instructions, and nothing about the quest
   for (const absent of ["sheet-1", "sub-1", "q2", "answer_format"]) assert.ok(!sent.includes(absent), absent);
 });
 
+test("forty boxes in several columns are matched by the number in each, whatever order they are reported in", async () => {
+  const labels = Array.from({ length: 40 }, (_, index) => String(index + 1));
+  const asked = labels.map((label) => ({ item_id: Number(label) <= 20 ? `w${label}` : `q${Number(label) - 20}`, label, answer_format: "number" }));
+  // Down each of three columns instead of along the rows, as a model may go.
+  const byColumn = [0, 1, 2].flatMap((column) => labels.filter((_, index) => index % 3 === column));
+  for (const order of [labels, byColumn]) {
+    const outcome = await run(request({ items: asked }), { boxes: order.map((label) => box(label, [String(Number(label) + 100)])) });
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.deepEqual(items(outcome), asked.map(({ item_id, label }) => ({ item_id, status: "read", text: String(Number(label) + 100), confidence: "high" })));
+    assert.equal(outcome.requests[0].generationConfig.maxOutputTokens, 8192);
+  }
+  // One box taken for its neighbour: neither of the two is believed.
+  const mixed = await run(request({ items: asked.slice(0, 4) }), { boxes: [box("1", ["7"]), box("2", ["8"]), box("2", ["9"]), box("4", ["6"])] });
+  assert.deepEqual(items(mixed).map(({ status }) => status), ["read", "unclear", "service_error", "read"]);
+});
+
+test("the model is told that boxes can stand side by side", async () => {
+  const sent = JSON.stringify((await run(request(), { boxes: all })).requests[0]);
+  assert.match(sent, /in one column or in several side by side/);
+  assert.match(sent, /belongs to the number inside the same border/);
+});
+
 test("a reply about other boxes is matched to the questions asked, never filled in", async () => {
   const outcome = await run(request(), { boxes: [box("1", ["9"]), box("2.", ["7"]), box("5", ["3", "2"]), box("5", ["8", "2"]), "x"] });
   assert.deepEqual(items(outcome), [
@@ -168,7 +190,7 @@ test("a request with an answer in it, or any other unknown field, is refused bef
   const refused = [
     request({ answers: { q2: "14" } }), request({ reference_answer: "14" }), request({ items: [{ ...item, answer: "14" }] }), request({ items: [{ ...item, accepted_answers: ["14"] }] }),
     request({ items: [{ ...item, prompt: "36 + □ = 50" }] }), request({ format: "other" }), request({ version: 2 }), request({ worksheet_id: "" }), request({ submission_id: "../x" }),
-    request({ items: [] }), request({ items: Array.from({ length: 17 }, (_, index) => ({ ...item, item_id: `i${index}`, label: String(index) })) }),
+    request({ items: [] }), request({ items: Array.from({ length: 41 }, (_, index) => ({ ...item, item_id: `i${index}`, label: String(index) })) }),
     request({ items: [item, { ...item, item_id: "q3" }] }), request({ items: [item, { ...item, label: "3" }] }), request({ items: [{ ...item, label: "2 (answer 14)" }] }),
     request({ items: [{ ...item, answer_format: "text" }] }), request({ items: [{ ...item, answer_format: "row" }] }), request({ items: [{ ...item, blanks: 2 }] }), request({ worksheet_media: "" }), "not json", "[]",
   ];
@@ -286,7 +308,7 @@ test("the action's schema takes what the tool takes, and refuses what it refuses
   const item = request().items[0];
   const many = (count) => Array.from({ length: count }, (_, index) => ({ ...item, item_id: `i${index}`, label: String(index) }));
   const cases = [
-    [{}, true], [{ items: many(16) }, true], [{ items: many(17) }, false], [{ items: [] }, false],
+    [{}, true], [{ items: many(40) }, true], [{ items: many(41) }, false], [{ items: [] }, false],
     [{ worksheet_id: "" }, false], [{ worksheet_id: "x".repeat(128) }, true], [{ worksheet_id: "x".repeat(129) }, false], [{ submission_id: "../x" }, false], [{ submission_id: "a b" }, false],
     [{ items: [{ ...item, item_id: "" }] }, false], [{ items: [{ ...item, label: "12345" }] }, false], [{ items: [{ ...item, label: "热身" }] }, false], [{ items: [{ ...item, label: "W1" }] }, true],
     [{ items: [{ ...item, blanks: 2 }] }, false], [{ items: [{ ...item, answer_format: "row" }] }, false], [{ items: [{ ...item, answer_format: "row", blanks: 6 }] }, true], [{ items: [{ ...item, answer_format: "row", blanks: 7 }] }, false],

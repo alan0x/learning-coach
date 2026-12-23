@@ -10,6 +10,7 @@
   - **Strict.** A box whose fields are not of the agreed types is `unclear`, and a label that is not a text matches no question. Any other reading of a divided box makes it low, for it does not say which part it is of.
   - **Dispatch.** The tool declares no `contexts`: Octos refuses a context-scoped tool to skill actions as well as to chats. Instead its schema does not give the request format, and a call without it is refused before a model is called.
   - **Time.** 60 s from the start at most, or less if `OLL_TIMEOUT_MS` or `OLL_TOTAL_TIMEOUT_MS` is shorter.
+  - **Large worksheets.** Up to 40 boxes in one request (16 before), and the instructions say that boxes can stand in several columns. The reply may take 8,192 tokens instead of 4,096.
   - Not tested with a real model or real handwriting. Code: `src/worksheet-transcription.ts`; tests: `test/worksheet-transcription.test.mjs`. Lesson requests are unchanged.
 
 ## 0.49.0 - 2026-12-21

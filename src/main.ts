@@ -21,6 +21,7 @@ import {
 import { routeSelectionPlot } from "./selection-plot-routing.js";
 import {
   FAILURE_TEXT,
+  WORKSHEET_TRANSCRIPTION_MAX_TOKENS,
   WORKSHEET_TRANSCRIPTION_PROMPT,
   WORKSHEET_TRANSCRIPTION_SCHEMA,
   WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT,
@@ -3164,7 +3165,7 @@ async function transcribeWorksheet(rawInput: string, startedAt: number): Promise
   try {
     const client = await createStructuredModelClient(resolveLessonModelRoute());
     raw = await callStructuredModel(sooner(client, startedAt), {
-      label: "worksheet-transcription", confidential: true, turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, 4_096),
+      label: "worksheet-transcription", confidential: true, turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, WORKSHEET_TRANSCRIPTION_MAX_TOKENS),
       systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT, prompt: WORKSHEET_TRANSCRIPTION_PROMPT, responseSchema: WORKSHEET_TRANSCRIPTION_SCHEMA, media,
     });
   } catch (error) {
