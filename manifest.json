@@ -515,6 +515,118 @@
       }
     },
     {
+      "name": "oll_transcribe_worksheet",
+      "description": "Copy a child's handwritten worksheet answers from one image of numbered boxes, exactly as written, with how sure each reading is. It is never given an answer, and never solves, checks or corrects anything. Invoked only by the learning.worksheet.transcribe background action.",
+      "contexts": [
+        "octos-learn-worksheet"
+      ],
+      "concurrency_class": "safe",
+      "env": [
+        "OLL_PROVIDER",
+        "OCTOS_PROFILE_LLM_PROVIDER",
+        "OCTOS_PROFILE_LLM_MODEL",
+        "OCTOS_PROFILE_LLM_BASE_URL",
+        "OCTOS_PROFILE_LLM_API_TYPE",
+        "OCTOS_PROFILE_LLM_CONFIG_REVISION",
+        "VERTEX_SA_JSON",
+        "VERTEX_ACCESS_TOKEN",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_CLOUD_LOCATION",
+        "VERTEX_BASE_URL",
+        "GEMINI_API_KEY",
+        "GEMINI_BASE_URL",
+        "OPENAI_API_KEY",
+        "OPENAI_BASE_URL",
+        "OLL_OPENAI_SCHEMA_IN_PROMPT",
+        "OLL_OPENAI_REQUEST_OPTIONS",
+        "OLL_OPENAI_STRICT_SCHEMA",
+        "OLL_OPENAI_MAX_TOKENS_FIELD",
+        "OLL_MODEL",
+        "OLL_TIMEOUT_MS",
+        "OLL_TOTAL_TIMEOUT_MS",
+        "OLL_MODEL_REQUEST_ATTEMPTS",
+        "OLL_THINKING_LEVEL",
+        "VERTEX_REQUEST_ATTEMPTS",
+        "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL",
+        "OCTOS_WORK_DIR",
+        "OCTOS_SESSION_WORKSPACE"
+      ],
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "version",
+          "worksheet_id",
+          "submission_id",
+          "items",
+          "worksheet_media"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "octos.worksheet-transcription-request"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "worksheet_id": {
+            "type": "string"
+          },
+          "submission_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "item_id",
+                "label",
+                "answer_format"
+              ],
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The number printed beside this question's box in the image."
+                },
+                "answer_format": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "fraction",
+                    "row"
+                  ]
+                },
+                "blanks": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 6,
+                  "description": "For a row only: how many parts its box is divided into, left to right."
+                }
+              }
+            }
+          },
+          "worksheet_media": {
+            "type": "string",
+            "description": "Workspace-local image path injected by the trusted skill action binding."
+          }
+        }
+      }
+    },
+    {
       "name": "oll_teach_review",
       "description": "Review a lesson a child recorded, card by card: math correctness for math topics (slip vs misconception), clarity only for other topics.",
       "concurrency_class": "exclusive",
@@ -1037,6 +1149,104 @@
         "tool": "oll_teach_ink_to_math",
         "input_mode": "file_each",
         "file_argument": "ink_media",
+        "file_materialization": "workspace_relative"
+      }
+    },
+    {
+      "id": "learning.worksheet.transcribe",
+      "label": "识别练习里的手写答案",
+      "description": "把一张拼图里每个题号框内的手写内容原样抄录下来，并说明有多确定。请求里没有标准答案，也不接受标准答案；批改由调用方完成。",
+      "tags": [
+        "learning",
+        "worksheet"
+      ],
+      "surfaces": [
+        "learning.worksheet"
+      ],
+      "execution": "background",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "paths",
+          "format",
+          "version",
+          "worksheet_id",
+          "submission_id",
+          "items"
+        ],
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "octos.worksheet-transcription-request"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "worksheet_id": {
+            "type": "string"
+          },
+          "submission_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The questions whose boxes are in the image. There is no field for an answer; one would be refused.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "item_id",
+                "label",
+                "answer_format"
+              ],
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "The number printed beside this question's box in the image."
+                },
+                "answer_format": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "fraction",
+                    "row"
+                  ]
+                },
+                "blanks": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 6,
+                  "description": "For a row only: how many parts its box is divided into, left to right."
+                }
+              }
+            }
+          }
+        }
+      },
+      "binding": {
+        "type": "tool",
+        "tool": "oll_transcribe_worksheet",
+        "input_mode": "file_each",
+        "file_argument": "worksheet_media",
         "file_materialization": "workspace_relative"
       }
     },

@@ -19,6 +19,19 @@ import {
   implicitSurfaceDomain,
 } from "./scene3d-surfaces.js";
 import { routeSelectionPlot } from "./selection-plot-routing.js";
+import {
+  FAILURE_TEXT,
+  WORKSHEET_TRANSCRIPTION_PROMPT,
+  WORKSHEET_TRANSCRIPTION_SCHEMA,
+  WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT,
+  WORKSHEET_TRANSCRIPTION_TOOL,
+  WorksheetTranscriptionError,
+  isRetryable,
+  isVisionRefusal,
+  parseWorksheetTranscriptionInput,
+  parseWorksheetTranscriptionReply,
+  type WorksheetTranscription,
+} from "./worksheet-transcription.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
 import { PHASE3_HELIUM_PRESET_ID, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
@@ -299,7 +312,8 @@ export interface StructuredModelRequest {
     | "topic-analysis-result"
     | "teach-octo-question"
     | "teach-ink-to-math"
-    | "teach-review";
+    | "teach-review"
+    | "worksheet-transcription";
   turnId: string;
   systemPrompt: string;
   prompt: string;
@@ -2557,7 +2571,7 @@ function selectionOutputPath(input: SelectionToolInput): string {
 
 async function workspaceImageMedia(
   relativePath: string | undefined,
-  fieldName: "selection_media" | "camera_media" | "ink_media",
+  fieldName: "selection_media" | "camera_media" | "ink_media" | "worksheet_media",
 ): Promise<StructuredModelRequest["media"]> {
   if (!relativePath) return undefined;
   const sessionWorkspace = resolve(
@@ -3120,11 +3134,49 @@ async function runTeachTool(
   return { label: "teach-review", metadata: { teach_review: parseReview(raw, input) } };
 }
 
+/** How long a learner who has handed in a worksheet waits for it to be read, at most. */
+const WORKSHEET_READING_MS = 60_000;
+
+async function transcribeWorksheet(rawInput: string, startedAt: number): Promise<WorksheetTranscription> {
+  const input = parseWorksheetTranscriptionInput(rawInput);
+  beginStageTrace(`worksheet-${input.submission_id}`, WORKSHEET_TRANSCRIPTION_TOOL, startedAt);
+  const media = await workspaceImageMedia(input.worksheet_media, "worksheet_media")
+    .catch((error: unknown) => { throw new WorksheetTranscriptionError("WORKSHEET_IMAGE_INVALID", safeError(error)); });
+  let raw: string;
+  try {
+    const client = await createStructuredModelClient(resolveLessonModelRoute());
+    raw = await callStructuredModel({ ...client, deadlineAt: startedAt + WORKSHEET_READING_MS }, {
+      label: "worksheet-transcription", turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, 4_096),
+      systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT, prompt: WORKSHEET_TRANSCRIPTION_PROMPT, responseSchema: WORKSHEET_TRANSCRIPTION_SCHEMA, media,
+    });
+  } catch (error) {
+    const refusal = error instanceof ToolExecutionError ? error.providerMessage ?? error.message : "";
+    throw new WorksheetTranscriptionError(isVisionRefusal(refusal) ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
+  }
+  return parseWorksheetTranscriptionReply(raw, input);
+}
+
+/** Background reading of a worksheet's answers. The job keeps this result, so the page may close and ask for it later. */
+async function runWorksheetTranscription(rawInput: string, startedAt: number): Promise<void> {
+  try {
+    const transcription = await transcribeWorksheet(rawInput, startedAt);
+    const count = (status: string) => transcription.items.filter((item) => item.status === status).length;
+    // Counts only: what a child wrote stays out of the trace.
+    stageLog({ stage: "worksheet-transcription", status: "completed", read: count("read"), unclear: count("unclear"), missing: count("service_error"), elapsed_ms: Date.now() - startedAt });
+    emit({ success: true, output: "Worksheet answers read.", structured_metadata: { worksheet_transcription: transcription } });
+  } catch (error) {
+    const code = error instanceof WorksheetTranscriptionError ? error.code : "WORKSHEET_READING_FAILED";
+    stageLog({ stage: "worksheet-transcription", status: "failed", error_code: code, error: safeError(error), elapsed_ms: Date.now() - startedAt });
+    emit({ success: false, error_code: code, output: FAILURE_TEXT[code], structured_metadata: { error_code: code, retryable: isRetryable(code) } });
+    process.exitCode = 1;
+  }
+}
+
 async function main(): Promise<void> {
   const startedAt = Date.now();
   const invokedTool = process.argv[2];
   try {
-    const tools = [TOOL_NAME, SELECTION_TOOL_NAME, SELECTION_CLASSIFICATION_TOOL_NAME, TOPIC_ANALYSIS_TOOL_NAME, ...TEACH_TOOLS];
+    const tools = [TOOL_NAME, SELECTION_TOOL_NAME, SELECTION_CLASSIFICATION_TOOL_NAME, TOPIC_ANALYSIS_TOOL_NAME, WORKSHEET_TRANSCRIPTION_TOOL, ...TEACH_TOOLS];
     if (!invokedTool || !tools.includes(invokedTool)) {
       throw new Error(`Unknown tool '${invokedTool ?? ""}'. Expected one of: ${tools.join(", ")}`);
     }
@@ -3133,6 +3185,10 @@ async function main(): Promise<void> {
     const rawInput = Buffer.concat(chunks).toString("utf8");
     if (invokedTool === TOPIC_ANALYSIS_TOOL_NAME) {
       await runTopicAnalysis(rawInput, startedAt);
+      return;
+    }
+    if (invokedTool === WORKSHEET_TRANSCRIPTION_TOOL) {
+      await runWorksheetTranscription(rawInput, startedAt);
       return;
     }
     const traceTurnId = traceTurnIdFromRawInput(rawInput);
