@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import Ajv from "ajv";
-import { resolveWorksheetTranscriptionRoute, worksheetTranscriptionThinkingLevel } from "../main";
+import { callStructuredModel, resolveWorksheetTranscriptionRoute, worksheetTranscriptionThinkingLevel } from "../main";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
@@ -217,7 +217,8 @@ test("a denied or absent Flash model falls back once with the same credentials, 
 test("global Google 403s stop after Flash without retaining any provider text", async () => {
   for (const route of ["gemini", "vertex"]) {
     for (const error of [
-      ...["API_KEY_INVALID", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "SERVICE_DISABLED", "BILLING_DISABLED"]
+      ...["API_KEY_INVALID", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "SERVICE_DISABLED", "BILLING_DISABLED",
+        "USER_PROJECT_DENIED", "ACCESS_TOKEN_TYPE_UNSUPPORTED"]
         .map((reason) => ({ message: "Model access denied", details: [{ reason }] })),
       { message: "Permission denied on resource project test-project" },
       { message: "Billing must be enabled to use this model" },
@@ -227,7 +228,7 @@ test("global Google 403s stop after Flash without retaining any provider text", 
         error: { status: "PERMISSION_DENIED", ...error, message: `${error.message} private-denial fixture-key-123 ${body}` },
       }) }, { route, model: "gemini-helium", attempts: "3", extra: { OLL_DEBUG_GENERATION: "1" } });
       failed(outcome, "WORKSHEET_READING_FAILED", true);
-      assert.equal(outcome.calls.length, 1, error.message);
+      assert.equal(outcome.calls.length, 1, error.details?.[0].reason ?? error.message);
       assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
       const kept = outcome.stderr + outcome.trace + JSON.stringify(outcome.result);
       for (const secret of [error.message, "private-denial", "fixture-key-123", PNG.toString("base64").slice(8, 40)]) {
@@ -238,13 +239,35 @@ test("global Google 403s stop after Flash without retaining any provider text", 
 });
 
 test("PERMISSION_DENIED for a model within a project still allows one fallback", async () => {
-  const outcome = await run(request(), (attempt) => attempt === 1
-    ? { status: 403, body: { error: { status: "PERMISSION_DENIED",
-      message: "Project test-project cannot access publisher model projects/test-project/locations/global/publishers/google/models/gemini-3.6-flash" } } }
-    : { boxes: all }, { route: "vertex", model: "gemini-3-pro-preview" });
-  assert.equal(outcome.exitCode, 0, outcome.stderr);
-  assert.equal(outcome.calls.length, 2);
-  assert.ok(outcome.calls[1].url.endsWith("/models/gemini-3-pro-preview:generateContent"));
+  for (const message of [
+    "Project test-project cannot access publisher model projects/test-project/locations/global/publishers/google/models/gemini-3.6-flash",
+    "Permission denied for project demo to use model gemini-3.6-flash",
+    "Permission denied on resource project demo to access model gemini-3.6-flash",
+  ]) {
+    const outcome = await run(request(), (attempt) => attempt === 1
+      ? { status: 403, body: { error: { status: "PERMISSION_DENIED", message } } }
+      : { boxes: all }, { route: "vertex", model: "gemini-3-pro-preview" });
+    assert.equal(outcome.exitCode, 0, message);
+    assert.equal(outcome.calls.length, 2);
+    assert.ok(outcome.calls[1].url.endsWith("/models/gemini-3-pro-preview:generateContent"));
+  }
+});
+
+test("a thinking setting in a separate clause does not turn an image refusal into a model refusal", async (t) => {
+  const client = { provider: "gemini", model: flash, endpoint: "https://example.invalid", apiKey: "fixture-key",
+    maxTokens: 512, timeoutMs: 5000, requestAttempts: 1 };
+  const input = { label: "worksheet-transcription", confidential: true, turnId: "worksheet-test",
+    systemPrompt: "Read the worksheet.", prompt: "Read the boxes.", thinkingLevel: "MINIMAL" };
+  const fetch = t.mock.method(globalThis, "fetch");
+  for (const message of [
+    "Invalid image data. Supplied thinkingConfig.thinkingLevel=MINIMAL",
+    "Supplied thinkingConfig.thinkingLevel=MINIMAL; image inputs are unsupported",
+  ]) {
+    fetch.mock.mockImplementation(async () => Response.json({ error: { message } }, { status: 400 }));
+    await assert.rejects(callStructuredModel(client, input), {
+      refusal: { status: 400, globalAuth: false, image: true, model: false },
+    });
+  }
 });
 
 test("model and image refusals allow fallback, and the primary only gets one attempt", async () => {
@@ -266,6 +289,7 @@ test("no fallback for unchanged routes, invalid keys, unrelated requests, rate l
   for (const [model, reply] of [
     [flash, { status: 404 }], ["custom-pro", { status: 403 }],
     ["gemini-helium", { status: 400, body: { error: { message: "Request too large. Supplied thinkingConfig.thinkingLevel = MINIMAL" } } }],
+    ["gemini-3-pro-preview", { status: 400, body: { error: { message: "Invalid request. Supplied thinkingConfig.thinkingLevel=MINIMAL" } } }],
     ["gemini-helium", { status: 422, body: { error: { message: "Request included thinking_level" } } }],
     ["gemini-helium", { status: 400, body: { error: { message: "Invalid image data for this model" } } }],
     ["gemini-helium", { status: 400, body: { error: { message: "No model access", details: [{ reason: "API_KEY_INVALID" }] } } }],

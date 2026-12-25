@@ -193,6 +193,7 @@ const REFUSAL_WORDS = /not (?:be )?(?:support|allow|accept|enabl|permit)|n't sup
  * count as words, or any refusal that repeats the request would look like one of the image.
  */
 export function isVisionRefusal(message: string): boolean {
+  if (/^invalid image data(?:[.!?]|$)/iu.test(message)) return true;
   const words = message.replace(/data:image\/[a-z+.-]+;base64,/giu, " ").replace(/[A-Za-z0-9+/_=-]{64,}/gu, " ");
   return IMAGE_WORDS.test(words) && REFUSAL_WORDS.test(words);
 }

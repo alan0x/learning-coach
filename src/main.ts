@@ -3201,19 +3201,20 @@ export function worksheetTranscriptionThinkingLevel(
 
 function isGlobalGoogleDenial(body: string, message: string, model: string): boolean {
   // Google can put the reason in error.details even when the message only says "Permission denied".
-  if (/\b(?:API_KEY_[A-Z_]+|ACCESS_TOKEN_(?:SCOPE_INSUFFICIENT|EXPIRED|INVALID)|SERVICE_DISABLED|BILLING_DISABLED|CONSUMER_INVALID|PROJECT_DELETED)\b/iu.test(body)) return true;
+  if (/\b(?:API_KEY_[A-Z_]+|ACCESS_TOKEN_(?:SCOPE_INSUFFICIENT|TYPE_UNSUPPORTED|EXPIRED|INVALID)|USER_PROJECT_DENIED|SERVICE_DISABLED|BILLING_DISABLED|CONSUMER_INVALID|PROJECT_DELETED)\b/iu.test(body)) return true;
   const text = message.replaceAll("_", " ");
   if (/\b(?:billing|insufficient (?:authentication )?scopes?|invalid (?:credentials?|api key)|api key (?:is )?(?:invalid|expired|blocked|not valid))\b/iu.test(text)) return true;
-  if (/\b(?:permission denied (?:on|for) (?:resource )?project|project (?:is )?disabled)\b/iu.test(text)) return true;
-  // A Vertex model resource name also contains the project. PERMISSION_DENIED alone is ambiguous.
+  if (/\bproject (?:is )?disabled\b/iu.test(text)) return true;
+  // A project can be denied access to just one model, including in a Vertex resource path.
   if (/\bmodels?\b/iu.test(text) || message.includes(model)) return false;
   return /\b(?:projects?|api[ -]?key|credentials?|access token)\b/iu.test(text);
 }
 
 function isModelRefusal(message: string, model: string): boolean {
   const text = message.replaceAll("_", " ");
-  if (/\bthinking ?(?:level|config)\b/iu.test(text)
-    && /\b(?:unsupported|invalid|unknown|not (?:supported|allowed)|does not support|cannot)\b/iu.test(text)) return true;
+  // Keep dotted field paths together, but ignore settings echoed in a separate clause.
+  if (text.split(/[!?,;\r\n]|\.(?!\w)/u).some((clause) => /\bthinking ?(?:level|config)\b/iu.test(clause)
+    && /\b(?:unsupported|invalid|unknown|not (?:supported|allowed)|does not support|cannot)\b/iu.test(clause))) return true;
   if (!/\bmodels?\b/iu.test(text) && !message.includes(model)) return false;
   return /\b(?:invalid model|bad request for model|unknown|unsupported|unavailable|disabled|not (?:found|supported|available|enabled|allowed|accessible)|does not (?:exist|support)|access|permission)\b/iu.test(text);
 }
