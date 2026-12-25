@@ -35,7 +35,7 @@ import {
 } from "./worksheet-transcription.js";
 import { TOPIC_ANALYSIS_TOOL_NAME, TopicAnalysisError, analyzeTopics, loadTopicCatalog, parseTopicAnalysisInput, submitTopicAnalysis } from "./topic-analysis.js";
 
-import { PHASE3_HELIUM_PRESET_ID, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
+import { PHASE3_HELIUM_MODEL, PHASE3_HELIUM_PRESET_ID, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
 export { PHASE3_HELIUM_MODEL, PHASE3_TEACHING_PARAGRAPH, presetSystemTexts, presetThinkingLevel } from "./model-presets.js";
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
@@ -345,12 +345,14 @@ class ToolExecutionError extends Error {
     readonly partialResponse?: string,
     /** The provider's own message for a refused request (`error.message` of its body), for the trace. */
     readonly providerMessage?: string,
-    /** The provider refused the image. Told apart where the reply is read, for a confidential request keeps no text. */
-    readonly imageRefused = false,
+    /** A confidential request keeps the kind of refusal, never the provider's text. */
+    readonly refusal?: { status: number; image: boolean; model: boolean; globalAuth: boolean },
   ) {
     super(message);
     this.name = "ToolExecutionError";
   }
+
+  get imageRefused(): boolean { return this.refusal?.image ?? false; }
 }
 
 function requireNonEmptyString(value: unknown, label: string): string {
@@ -378,10 +380,24 @@ function parseThinkingLevel(value: string | undefined, label: string): ThinkingL
   return level;
 }
 
+type ThinkingClient = Pick<StructuredModelClient, "provider" | "model">;
+
+function usesGoogleThinkingLevels(client: ThinkingClient): boolean {
+  return client.provider !== "openai-compatible" && !/^(?:models\/)?gemini-2\.5-/u.test(client.model);
+}
+
+function thinkingLevelForModel(model: string, level: ThinkingLevel | undefined): ThinkingLevel | undefined {
+  return level === "MINIMAL" && !/^(?:models\/)?gemini-3(?:\.\d+)?-flash(?:-|$)/u.test(model) ? "LOW" : level;
+}
+
 function configuredThinkingLevel(
-  label: StructuredModelRequest["label"],
-  model?: string,
+  { label, thinkingLevel }: Pick<StructuredModelRequest, "label" | "thinkingLevel">,
+  client: ThinkingClient,
 ): ThinkingLevel | undefined {
+  if (!usesGoogleThinkingLevels(client)) return undefined;
+  if (thinkingLevel) return thinkingLevelForModel(client.model, thinkingLevel);
+  const safeDefault: ThinkingLevel = "LOW";
+  if (label === "worksheet-transcription") return worksheetTranscriptionThinkingLevel(client) ?? safeDefault;
   const environmentName = label === "lesson-plan-bootstrap" || label === "lesson-plan-outline"
     ? "OLL_TASK_THINKING_LEVEL"
     : label === "lesson-plan-section"
@@ -391,12 +407,12 @@ function configuredThinkingLevel(
         : label === "topic-analysis-search" || label === "topic-analysis-result"
           ? "OLL_TOPIC_ANALYSIS_THINKING_LEVEL"
           : "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL";
-  const safeDefault: ThinkingLevel = "LOW";
-  return parseThinkingLevel(process.env[environmentName], environmentName)
+  const level = parseThinkingLevel(process.env[environmentName], environmentName)
     ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL")
     // A model preset (src/model-presets.ts) only where no environment setting decides; none for most models.
-    ?? presetThinkingLevel(model, label)
+    ?? presetThinkingLevel(client.model, label)
     ?? safeDefault;
+  return thinkingLevelForModel(client.model, level);
 }
 
 function validateTurnId(value: unknown): string {
@@ -1031,7 +1047,7 @@ function vertexPaygoMode(): "standard" | "priority" {
   throw new Error(`VERTEX_PAYGO_MODE must be standard or priority; received ${value}`);
 }
 
-export async function createVertexClient(route = resolveLessonModelRoute()): Promise<VertexClient> {
+export async function createVertexClient(route = resolveLessonModelRoute(), deadlineLimit = Infinity): Promise<VertexClient> {
   const hostAccessToken = process.env.VERTEX_ACCESS_TOKEN?.trim();
   const account = hostAccessToken ? undefined : parseServiceAccount();
   const model = route.model;
@@ -1047,14 +1063,14 @@ export async function createVertexClient(route = resolveLessonModelRoute()): Pro
     "OLL_TOTAL_TIMEOUT_MS",
   );
   const maxTokens = parsePositiveInteger(process.env.OLL_MAX_TOKENS, DEFAULT_MAX_TOKENS, "OLL_MAX_TOKENS");
-  const deadlineAt = Date.now() + totalTimeoutMs;
+  const deadlineAt = Math.min(Date.now() + totalTimeoutMs, deadlineLimit);
   const authStartedAt = Date.now();
   stageLog({ stage: "vertex-auth", status: "started" });
   let accessToken: string;
   try {
     accessToken = hostAccessToken
       ? hostAccessToken
-      : await vertexAccessToken(account!, Math.min(timeoutMs, totalTimeoutMs));
+      : await vertexAccessToken(account!, Math.min(timeoutMs, timeoutUntil(deadlineAt, "vertex-auth")));
     stageLog({
       stage: "vertex-auth",
       status: "completed",
@@ -1203,10 +1219,11 @@ export async function createOpenAiCompatibleClient(route = resolveLessonModelRou
   };
 }
 
-export async function createStructuredModelClient(route = resolveLessonModelRoute()): Promise<StructuredModelClient> {
-  return route.provider === "vertex" ? createVertexClient(route)
-    : route.provider === "openai-compatible" ? createOpenAiCompatibleClient(route)
-    : createGeminiApiClient(route);
+export async function createStructuredModelClient(route = resolveLessonModelRoute(), deadlineLimit = Infinity): Promise<StructuredModelClient> {
+  if (route.provider === "vertex") return createVertexClient(route, deadlineLimit);
+  const client = route.provider === "openai-compatible" ? await createOpenAiCompatibleClient(route) : await createGeminiApiClient(route);
+  client.deadlineAt = Math.min(client.deadlineAt ?? Infinity, deadlineLimit);
+  return client;
 }
 
 function configuredFallbackProvider(route: LessonModelRoute): StructuredModelProvider | undefined {
@@ -1853,7 +1870,7 @@ async function callStreamingBootstrapModel(
 ): Promise<string> {
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
+  const thinkingLevel = configuredThinkingLevel(request, client);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema
@@ -2093,7 +2110,7 @@ export async function callStructuredModel(
   }
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client.model);
+  const thinkingLevel = configuredThinkingLevel(request, client);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const requestBody = structuredModelRequestBody(client, request, thinkingLevel);
@@ -2249,7 +2266,13 @@ export async function callStructuredModel(
       if (!retryable || requestAttempt === client.requestAttempts) {
         const code = requestErrorCode(provider, status, body);
         if (request.confidential) {
-          throw new ToolExecutionError(code, `${providerName} ${request.label} failed (${status})`, undefined, undefined, isVisionRefusal(providerErrorMessage(body) ?? body));
+          // Classify the refusal here. Even a short provider message can contain the submitted image.
+          const message = providerErrorMessage(body) ?? body;
+          const globalAuth = status === 403 && provider !== "openai-compatible" && isGlobalGoogleDenial(body, message, client.model);
+          throw new ToolExecutionError(
+            code, `${providerName} ${request.label} failed (${status})`, undefined, undefined,
+            { status, globalAuth, image: !globalAuth && isVisionRefusal(message), model: isModelRefusal(message, client.model) },
+          );
         }
         throw new ToolExecutionError(
           code,
@@ -2304,7 +2327,7 @@ export async function callStructuredModel(
       http_status: status,
       ...(provider === "vertex" ? { vertex_paygo_mode: client.paygoMode ?? "standard" } : {}),
       request_attempts: usedAttempts,
-      ...(requestId ? { request_id: requestId } : {}),
+      ...(requestId && !request.confidential ? { request_id: requestId } : {}),
       ...(firstCandidate.finishReason === undefined || request.confidential ? {} : { finish_reason: firstCandidate.finishReason }),
       ...(metric("promptTokenCount") === undefined ? {} : { prompt_tokens: metric("promptTokenCount") }),
       ...(metric("candidatesTokenCount") === undefined ? {} : { candidate_tokens: metric("candidatesTokenCount") }),
@@ -2315,7 +2338,7 @@ export async function callStructuredModel(
       ...(metric("totalTokenCount") === undefined
         ? {}
         : { total_tokens: metric("totalTokenCount") }),
-      ...(typeof usage.trafficType === "string" ? { traffic_type: usage.trafficType } : {}),
+      ...(typeof usage.trafficType === "string" && !request.confidential ? { traffic_type: usage.trafficType } : {}),
       ...(typeof root.abortMessage === "string" && !request.confidential ? { provider_abort: root.abortMessage } : {}),
       response_bytes: Buffer.byteLength(body),
       ...(headersMs === undefined ? {} : { headers_ms: headersMs }),
@@ -2346,7 +2369,7 @@ export async function callStructuredModel(
             : `${providerName} ${request.label} exceeded its request timeout`,
         )
       // Any other error is raised while a reply is read, and may quote it.
-      : request.confidential && !(error instanceof ToolExecutionError && error.message.startsWith(`${providerName} ${request.label} failed (`))
+      : request.confidential && !(error instanceof ToolExecutionError && error.refusal)
       ? new ToolExecutionError(error instanceof ToolExecutionError ? error.code : "MODEL_RESPONSE_FAILED", `${providerName} ${request.label} gave no usable reply`)
       : error;
     stageLog({
@@ -3152,9 +3175,58 @@ async function runTeachTool(
 
 /** How long a learner who has handed in a worksheet waits for it to be read, at most. */
 const WORKSHEET_READING_MS = 60_000;
-/** The same limit for the connection itself. A shorter one set for this server, in either variable, is kept. */
-const sooner = (client: StructuredModelClient, startedAt: number): StructuredModelClient =>
-  ({ ...client, deadlineAt: Math.min(client.deadlineAt ?? Number.POSITIVE_INFINITY, startedAt + WORKSHEET_READING_MS) });
+const WORKSHEET_FLASH_MODEL = "gemini-3.6-flash";
+const WORKSHEET_HIGH_TIER_MODELS = new Set([
+  PHASE3_HELIUM_MODEL, "gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-2.5-pro",
+]);
+
+export function resolveWorksheetTranscriptionRoute(primary: LessonModelRoute): LessonModelRoute {
+  if ((primary.provider !== "gemini" && primary.provider !== "vertex") || !WORKSHEET_HIGH_TIER_MODELS.has(primary.model)) {
+    return primary;
+  }
+  return Object.freeze({ ...primary, model: WORKSHEET_FLASH_MODEL });
+}
+
+export function worksheetTranscriptionThinkingLevel(
+  client: ThinkingClient,
+  env: NodeJS.ProcessEnv = process.env,
+): ThinkingLevel | undefined {
+  if (!usesGoogleThinkingLevels(client)) return undefined;
+  const flash = (client.provider === "gemini" || client.provider === "vertex") && client.model === WORKSHEET_FLASH_MODEL;
+  const level = parseThinkingLevel(env.OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL, "OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL")
+    ?? parseThinkingLevel(env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL")
+    ?? (flash ? "MINIMAL" : undefined);
+  return thinkingLevelForModel(client.model, level);
+}
+
+function isGlobalGoogleDenial(body: string, message: string, model: string): boolean {
+  // Google can put the reason in error.details even when the message only says "Permission denied".
+  if (/\b(?:API_KEY_[A-Z_]+|ACCESS_TOKEN_(?:SCOPE_INSUFFICIENT|TYPE_UNSUPPORTED|EXPIRED|INVALID)|USER_PROJECT_DENIED|SERVICE_DISABLED|BILLING_DISABLED|CONSUMER_INVALID|PROJECT_DELETED)\b/iu.test(body)) return true;
+  const text = message.replaceAll("_", " ");
+  if (/\b(?:billing|insufficient (?:authentication )?scopes?|invalid (?:credentials?|api key)|api key (?:is )?(?:invalid|expired|blocked|not valid))\b/iu.test(text)) return true;
+  if (/\bproject (?:is )?disabled\b/iu.test(text)) return true;
+  // A project can be denied access to just one model, including in a Vertex resource path.
+  if (/\bmodels?\b/iu.test(text) || message.includes(model)) return false;
+  return /\b(?:projects?|api[ -]?key|credentials?|access token)\b/iu.test(text);
+}
+
+function isModelRefusal(message: string, model: string): boolean {
+  const text = message.replaceAll("_", " ");
+  // Keep dotted field paths together, but ignore settings echoed in a separate clause.
+  if (text.split(/[!?,;\r\n]|\.(?!\w)/u).some((clause) => /\bthinking ?(?:level|config)\b/iu.test(clause)
+    && /\b(?:unsupported|invalid|unknown|not (?:supported|allowed)|does not support|cannot)\b/iu.test(clause))) return true;
+  if (!/\bmodels?\b/iu.test(text) && !message.includes(model)) return false;
+  return /\b(?:invalid model|bad request for model|unknown|unsupported|unavailable|disabled|not (?:found|supported|available|enabled|allowed|accessible)|does not (?:exist|support)|access|permission)\b/iu.test(text);
+}
+
+function canRetryWorksheetWithPrimary(error: unknown): boolean {
+  if (!(error instanceof ToolExecutionError) || !error.refusal) return false;
+  const { status, image, model, globalAuth } = error.refusal;
+  if (globalAuth) return false;
+  // Gemini reports both 401 and 403 as AUTH_FAILED, and Vertex groups 404 with other request failures.
+  if (status === 403 || status === 404) return true;
+  return (status === 400 || status === 422) && error.code !== "GEMINI_AUTH_FAILED" && (image || model);
+}
 
 async function transcribeWorksheet(rawInput: string, startedAt: number): Promise<WorksheetTranscription> {
   const input = parseWorksheetTranscriptionInput(rawInput);
@@ -3163,13 +3235,36 @@ async function transcribeWorksheet(rawInput: string, startedAt: number): Promise
     .catch((error: unknown) => { throw new WorksheetTranscriptionError("WORKSHEET_IMAGE_INVALID", safeError(error)); });
   let raw: string;
   try {
-    const client = await createStructuredModelClient(resolveLessonModelRoute());
-    raw = await callStructuredModel(sooner(client, startedAt), {
-      label: "worksheet-transcription", confidential: true, turnId: `worksheet-${input.submission_id}`, maxTokens: Math.min(client.maxTokens, WORKSHEET_TRANSCRIPTION_MAX_TOKENS),
-      systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT, prompt: WORKSHEET_TRANSCRIPTION_PROMPT, responseSchema: WORKSHEET_TRANSCRIPTION_SCHEMA, media,
+    const primaryRoute = resolveLessonModelRoute();
+    const transcriptionRoute = resolveWorksheetTranscriptionRoute(primaryRoute);
+    const deadline = startedAt + WORKSHEET_READING_MS;
+    const client = await createStructuredModelClient(transcriptionRoute, deadline);
+    // A fallback spends only what remains of the original request's time budget.
+    client.deadlineAt = Math.min(client.deadlineAt ?? Infinity, deadline, startedAt + client.timeoutMs);
+    const read = (reader: StructuredModelClient) => callStructuredModel(reader, {
+      label: "worksheet-transcription", confidential: true, turnId: `worksheet-${input.submission_id}`,
+      maxTokens: Math.min(reader.maxTokens, WORKSHEET_TRANSCRIPTION_MAX_TOKENS),
+      systemPrompt: WORKSHEET_TRANSCRIPTION_SYSTEM_PROMPT, prompt: WORKSHEET_TRANSCRIPTION_PROMPT,
+      responseSchema: WORKSHEET_TRANSCRIPTION_SCHEMA, media,
     });
+    try {
+      raw = await read(client);
+    } catch (error) {
+      if (transcriptionRoute.model === primaryRoute.model || !canRetryWorksheetWithPrimary(error)
+        || Date.now() >= client.deadlineAt) throw error;
+      // Both Google endpoints end in /models/{model}:generateContent. Keep the authenticated client and its deadline.
+      const model = primaryRoute.model;
+      const endpoint = client.endpoint.replace(/\/models\/[^/]+:generateContent$/u, `/models/${encodeURIComponent(model)}:generateContent`);
+      if (endpoint === client.endpoint) throw error;
+      stageLog({
+        stage: "worksheet-transcription", status: "fallback_to_primary",
+        from_model: client.model, to_model: model, elapsed_ms: Date.now() - startedAt,
+      });
+      raw = await read({ ...client, model, endpoint, requestAttempts: 1 });
+    }
   } catch (error) {
-    throw new WorksheetTranscriptionError(error instanceof ToolExecutionError && error.imageRefused ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED", safeError(error));
+    const code = error instanceof ToolExecutionError && error.imageRefused ? "WORKSHEET_VISION_UNSUPPORTED" : "WORKSHEET_READING_FAILED";
+    throw new WorksheetTranscriptionError(code, FAILURE_TEXT[code]);
   }
   return parseWorksheetTranscriptionReply(raw, input);
 }
@@ -3184,7 +3279,7 @@ async function runWorksheetTranscription(rawInput: string, startedAt: number): P
     emit({ success: true, output: "Worksheet answers read.", structured_metadata: { worksheet_transcription: transcription } });
   } catch (error) {
     const code = error instanceof WorksheetTranscriptionError ? error.code : "WORKSHEET_READING_FAILED";
-    stageLog({ stage: "worksheet-transcription", status: "failed", error_code: code, error: safeError(error), elapsed_ms: Date.now() - startedAt });
+    stageLog({ stage: "worksheet-transcription", status: "failed", error_code: code, elapsed_ms: Date.now() - startedAt });
     emit({ success: false, error_code: code, output: FAILURE_TEXT[code], structured_metadata: { error_code: code, retryable: isRetryable(code) } });
     process.exitCode = 1;
   }
