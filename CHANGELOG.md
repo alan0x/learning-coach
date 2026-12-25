@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.51.0 - 2026-12-24
+
+- Worksheet transcription now uses Gemini Flash by default for supported higher-tier Google models. If Flash is unavailable for the selected account, the reader can retry with the original model on the same provider. Set `OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL` to adjust thinking for transcription separately from lessons.
+
 ## 0.50.0 - 2026-12-23
 
 - **Reading handwritten worksheet answers** (`learning.worksheet.transcribe`, tool `oll_transcribe_worksheet`; no paid call). A background action that copies a child's answers from one image of numbered boxes and says how sure each reading is. Grading is the host's.
