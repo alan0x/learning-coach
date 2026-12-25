@@ -29,7 +29,7 @@ async function run(input, respond, { route = "gemini", model, files = { "sheet.p
     let body = ""; for await (const chunk of incoming) body += chunk;
     requests.push(JSON.parse(body));
     calls.push({ url: incoming.url, credential: incoming.headers["x-goog-api-key"] ?? incoming.headers.authorization });
-    const reply = typeof respond === "function" ? respond(calls.length) : respond;
+    const reply = typeof respond === "function" ? respond(calls.length, requests.at(-1)) : respond;
     if (reply?.hang) return;
     if (reply?.requestId) response.setHeader("x-request-id", reply.requestId);
     if (reply?.raw) { response.writeHead(200, { "content-type": reply.type ?? "application/json" }); response.end(reply.raw(body)); return; }
@@ -84,7 +84,14 @@ const failed = (outcome, code, retryable) => {
 const flash = "gemini-3.6-flash";
 const highTier = ["gemini-helium", "gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-2.5-pro"];
 const unchanged = ["gemini-3-flash-preview", "gemini-2.5-flash", "gemini-helium-custom", "gemini-3.1-pro", "models/gemini-helium", "custom-pro"];
-const thinking = (body) => body.generationConfig.thinkingConfig.thinkingLevel;
+const thinking = (body) => body.generationConfig.thinkingConfig?.thinkingLevel;
+
+test("the worksheet tool declares its own and the global thinking settings", () => {
+  const { env } = manifest.tools.find(({ name }) => name === TOOL);
+  assert.ok(env.includes("OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL"));
+  assert.ok(env.includes("OLL_THINKING_LEVEL"));
+  assert.ok(!env.includes("OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL"));
+});
 
 test("only exact high-tier Google routes change model, preserving the profile and its revision", () => {
   for (const provider of ["gemini", "vertex", "openai-compatible", "other"]) {
@@ -114,15 +121,60 @@ test("worksheet thinking honors explicit levels and ignores selection classifica
     /OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL/);
 });
 
+test("MINIMAL overrides apply only to Gemini 3 Flash and are rechecked on fallback", async () => {
+  for (const name of ["OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL", "OLL_THINKING_LEVEL"]) {
+    const extra = { [name]: " minimal " };
+    for (const model of [flash, "gemini-3-flash-preview", "gemini-3.1-flash-lite"]) {
+      assert.equal(worksheetTranscriptionThinkingLevel({ provider: "vertex", model }, extra), "MINIMAL");
+    }
+    for (const model of ["gemini-helium", "gemini-3.1-pro-preview", "gemini-3-pro-preview", "custom-flash"]) {
+      assert.equal(worksheetTranscriptionThinkingLevel({ provider: "gemini", model }, extra), "LOW");
+      const outcome = await run(request(), (attempt) => attempt === 1 && model !== "custom-flash"
+        ? { status: 404 } : { boxes: all }, { model, extra });
+      assert.equal(outcome.exitCode, 0, outcome.stderr);
+      assert.deepEqual(outcome.requests.map(thinking), model === "custom-flash" ? ["LOW"] : ["MINIMAL", "LOW"]);
+    }
+  }
+});
+
+test("Gemini 2.5 rejects thinkingLevel and reads the worksheet on direct and fallback routes", async () => {
+  for (const route of ["gemini", "vertex"]) {
+    for (const model of ["gemini-2.5-pro", "gemini-2.5-flash"]) {
+      const extra = { OLL_THINKING_LEVEL: "HIGH" };
+      assert.equal(worksheetTranscriptionThinkingLevel({ provider: route, model }, extra), undefined);
+      const fallback = model === "gemini-2.5-pro";
+      const outcome = await run(request(), (attempt, body) => {
+        if (fallback && attempt === 1) return { status: 404 };
+        if ("thinkingLevel" in (body.generationConfig.thinkingConfig ?? {})) {
+          return { status: 400, body: { error: { message: "Unknown field thinkingLevel" } } };
+        }
+        return { boxes: all };
+      }, { route, model, extra });
+      assert.equal(outcome.exitCode, 0, outcome.stderr);
+      assert.equal(items(outcome)[0].text, "14");
+      assert.ok(outcome.calls.at(-1).url.endsWith(`/models/${model}:generateContent`));
+      assert.deepEqual(outcome.requests.map(thinking), fallback ? ["HIGH", undefined] : [undefined]);
+      assert.equal(outcome.requests.at(-1).generationConfig.thinkingConfig, undefined);
+    }
+  }
+});
+
 test("the built tool sends the selected model and thinking level on the wire", async () => {
   for (const model of [...highTier, flash, ...unchanged]) {
     const outcome = await run(request(), { boxes: all }, { model, extra: { OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL: "HIGH" } });
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     const fast = highTier.includes(model) || model === flash;
     assert.deepEqual(outcome.calls, [{ url: `/models/${encodeURIComponent(fast ? flash : model.replace(/^models\//u, ""))}:generateContent`, credential: "fixture-key-123" }]);
-    assert.equal(thinking(outcome.requests[0]), fast ? "MINIMAL" : "LOW");
+    assert.equal(thinking(outcome.requests[0]), fast ? "MINIMAL" : model === "gemini-2.5-flash" ? undefined : "LOW");
   }
-  const outcome = await run(request(), { boxes: all }, { route: "openai", model: "gemini-helium" });
+});
+
+test("OpenAI-compatible requests ignore invalid Google thinking settings", async () => {
+  const extra = { OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL: "off", OLL_THINKING_LEVEL: "off" };
+  const model = "gemini-helium";
+  assert.equal(worksheetTranscriptionThinkingLevel({ provider: "openai-compatible", model }, extra), undefined);
+  const outcome = await run(request(), { boxes: all }, { route: "openai", model, extra });
+  assert.equal(outcome.exitCode, 0, outcome.stderr);
   assert.equal(outcome.requests[0].model, "gemini-helium");
   assert.equal(outcome.requests[0].generationConfig, undefined);
   assert.equal(outcome.requests[0].thinkingConfig, undefined);
@@ -162,15 +214,49 @@ test("a denied or absent Flash model falls back once with the same credentials, 
   }
 });
 
+test("global Google 403s stop after Flash without retaining any provider text", async () => {
+  for (const route of ["gemini", "vertex"]) {
+    for (const error of [
+      ...["API_KEY_INVALID", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "SERVICE_DISABLED", "BILLING_DISABLED"]
+        .map((reason) => ({ message: "Model access denied", details: [{ reason }] })),
+      { message: "Permission denied on resource project test-project" },
+      { message: "Billing must be enabled to use this model" },
+      { message: "Permission denied for API key" },
+    ]) {
+      const outcome = await run(request(), { status: 403, body: (body) => ({
+        error: { status: "PERMISSION_DENIED", ...error, message: `${error.message} private-denial fixture-key-123 ${body}` },
+      }) }, { route, model: "gemini-helium", attempts: "3", extra: { OLL_DEBUG_GENERATION: "1" } });
+      failed(outcome, "WORKSHEET_READING_FAILED", true);
+      assert.equal(outcome.calls.length, 1, error.message);
+      assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
+      const kept = outcome.stderr + outcome.trace + JSON.stringify(outcome.result);
+      for (const secret of [error.message, "private-denial", "fixture-key-123", PNG.toString("base64").slice(8, 40)]) {
+        assert.ok(!kept.includes(secret));
+      }
+    }
+  }
+});
+
+test("PERMISSION_DENIED for a model within a project still allows one fallback", async () => {
+  const outcome = await run(request(), (attempt) => attempt === 1
+    ? { status: 403, body: { error: { status: "PERMISSION_DENIED",
+      message: "Project test-project cannot access publisher model projects/test-project/locations/global/publishers/google/models/gemini-3.6-flash" } } }
+    : { boxes: all }, { route: "vertex", model: "gemini-3-pro-preview" });
+  assert.equal(outcome.exitCode, 0, outcome.stderr);
+  assert.equal(outcome.calls.length, 2);
+  assert.ok(outcome.calls[1].url.endsWith("/models/gemini-3-pro-preview:generateContent"));
+});
+
 test("model and image refusals allow fallback, and the primary only gets one attempt", async () => {
-  for (const message of ["Unsupported model", "This endpoint does not support image inputs", "Invalid thinkingLevel", "MODEL_NOT_FOUND"]) {
+  for (const message of ["Unsupported model", "This endpoint does not support image inputs", "Invalid thinkingLevel",
+    "thinking_config is not allowed", "Unknown field thinkingLevel", "MODEL_NOT_FOUND"]) {
     const outcome = await run(request(), (attempt) => attempt === 1
       ? { status: 400, body: { error: { message } } }
       : { status: 503, body: (body) => ({ error: { message: `private reply fixture-key-123 ${body}` } }) },
     { model: "gemini-2.5-pro", attempts: "3", extra: { OLL_DEBUG_GENERATION: "1" } });
     failed(outcome, "WORKSHEET_READING_FAILED", true);
     assert.equal(outcome.calls[1].url, "/models/gemini-2.5-pro:generateContent");
-    assert.deepEqual(outcome.requests.map(thinking), ["MINIMAL", "LOW"]);
+    assert.deepEqual(outcome.requests.map(thinking), ["MINIMAL", undefined]);
     const kept = outcome.stderr + outcome.trace + JSON.stringify(outcome.result);
     for (const secret of [message, "private reply", "fixture-key-123", PNG.toString("base64").slice(8, 40)]) assert.ok(!kept.includes(secret));
   }
@@ -179,6 +265,8 @@ test("model and image refusals allow fallback, and the primary only gets one att
 test("no fallback for unchanged routes, invalid keys, unrelated requests, rate limits, server errors or invalid replies", async () => {
   for (const [model, reply] of [
     [flash, { status: 404 }], ["custom-pro", { status: 403 }],
+    ["gemini-helium", { status: 400, body: { error: { message: "Request too large. Supplied thinkingConfig.thinkingLevel = MINIMAL" } } }],
+    ["gemini-helium", { status: 422, body: { error: { message: "Request included thinking_level" } } }],
     ["gemini-helium", { status: 400, body: { error: { message: "Invalid image data for this model" } } }],
     ["gemini-helium", { status: 400, body: { error: { message: "No model access", details: [{ reason: "API_KEY_INVALID" }] } } }],
     ["gemini-helium", { status: 401 }], ["gemini-helium", { status: 429 }], ["gemini-helium", { status: 503 }],
@@ -193,19 +281,46 @@ test("no fallback for unchanged routes, invalid keys, unrelated requests, rate l
 
 test("a refusal arriving after the worksheet deadline cannot start another request", async () => {
   // Advance the child's clock when the response arrives, without actually waiting a minute.
+  for (const [elapsed, extra] of [[60001, {}], [5001, { OLL_TIMEOUT_MS: "5000" }]]) {
+    const preload = `
+      const original = globalThis.fetch, now = Date.now;
+      globalThis.fetch = async (...args) => {
+        const response = await original(...args);
+        Date.now = () => now() + ${elapsed};
+        return response;
+      };`;
+    const outcome = await run(request(), { status: 404 }, { model: "gemini-helium", extra: {
+      ...extra, NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(preload)}`,
+    } });
+    failed(outcome, "WORKSHEET_READING_FAILED", true);
+    assert.equal(outcome.calls.length, 1);
+    assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
+  }
+});
+
+test("the primary gets only the unused portion of OLL_TIMEOUT_MS", async () => {
+  // Charge Flash eight seconds of a ten-second budget, then observe the fallback signal.
   const preload = `
-    const original = globalThis.fetch, now = Date.now;
+    const original = globalThis.fetch, now = Date.now, timeout = AbortSignal.timeout;
+    let elapsed = 0;
+    Date.now = () => now() + elapsed;
+    AbortSignal.timeout = (ms) => {
+      if (elapsed) process.stderr.write("fallback-timeout=" + ms + "\\n");
+      return timeout(ms);
+    };
     globalThis.fetch = async (...args) => {
       const response = await original(...args);
-      Date.now = () => now() + 60001;
+      elapsed = 8000;
       return response;
     };`;
-  const outcome = await run(request(), { status: 404 }, { model: "gemini-helium", extra: {
-    NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(preload)}`,
-  } });
-  failed(outcome, "WORKSHEET_READING_FAILED", true);
-  assert.equal(outcome.calls.length, 1);
-  assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
+  const outcome = await run(request(), (attempt) => attempt === 1 ? { status: 404 } : { boxes: all },
+    { model: "gemini-helium", extra: {
+      OLL_TIMEOUT_MS: "10000", NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(preload)}`,
+    } });
+  assert.equal(outcome.exitCode, 0, outcome.stderr);
+  assert.equal(outcome.calls.length, 2);
+  const remaining = Number(outcome.stderr.match(/fallback-timeout=(\d+)/u)?.[1]);
+  assert.ok(remaining > 0 && remaining <= 2000, outcome.stderr);
 });
 
 test("a stalled Flash request or primary fallback stops at the server's shorter deadline", async () => {

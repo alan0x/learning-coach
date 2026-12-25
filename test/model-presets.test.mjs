@@ -92,6 +92,14 @@ test("an explicit thinking environment setting still wins over the Helium preset
   assert.deepEqual(forced.map((sent) => texts(sent.body).length), [3, 3, 3, 2, 2], "P1 placement does not depend on the thinking setting");
 });
 
+test("the shared request builder applies model limits after resolving a global thinking override", async () => {
+  for (const [model, expected] of [["gemini-3.6-flash", "MINIMAL"], ["gemini-helium", "LOW"], ["gemini-2.5-pro", undefined]]) {
+    for (const { body, kind } of await capture(model, { OLL_THINKING_LEVEL: "minimal" })) {
+      assert.equal(body.generationConfig.thinkingConfig?.thinkingLevel, expected, `${model} ${kind}`);
+    }
+  }
+});
+
 test("the preset helpers: thinking only on the opening labels, P1 only on bootstrap, outline and section parts", () => {
   assert.equal(presetThinkingLevel("gemini-helium", "lesson-plan-bootstrap"), "MEDIUM");
   assert.equal(presetThinkingLevel("gemini-helium", "lesson-plan-outline"), "MEDIUM");

@@ -24731,11 +24731,20 @@ function parseThinkingLevel(value, label2) {
   }
   return level;
 }
-function configuredThinkingLevel(label2, client) {
+function usesGoogleThinkingLevels(client) {
+  return client.provider !== "openai-compatible" && !/^(?:models\/)?gemini-2\.5-/u.test(client.model);
+}
+function thinkingLevelForModel(model, level) {
+  return level === "MINIMAL" && !/^(?:models\/)?gemini-3(?:\.\d+)?-flash(?:-|$)/u.test(model) ? "LOW" : level;
+}
+function configuredThinkingLevel({ label: label2, thinkingLevel }, client) {
+  if (!usesGoogleThinkingLevels(client)) return void 0;
+  if (thinkingLevel) return thinkingLevelForModel(client.model, thinkingLevel);
   const safeDefault = "LOW";
   if (label2 === "worksheet-transcription") return worksheetTranscriptionThinkingLevel(client) ?? safeDefault;
   const environmentName = label2 === "lesson-plan-bootstrap" || label2 === "lesson-plan-outline" ? "OLL_TASK_THINKING_LEVEL" : label2 === "lesson-plan-section" ? "OLL_SECTION_THINKING_LEVEL" : label2 === "selection-enhancement" ? "OLL_SELECTION_THINKING_LEVEL" : label2 === "topic-analysis-search" || label2 === "topic-analysis-result" ? "OLL_TOPIC_ANALYSIS_THINKING_LEVEL" : "OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL";
-  return parseThinkingLevel(process.env[environmentName], environmentName) ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? presetThinkingLevel(client.model, label2) ?? safeDefault;
+  const level = parseThinkingLevel(process.env[environmentName], environmentName) ?? parseThinkingLevel(process.env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? presetThinkingLevel(client.model, label2) ?? safeDefault;
+  return thinkingLevelForModel(client.model, level);
 }
 function validateTurnId(value) {
   const turnId = requireNonEmptyString(value, "turn_id");
@@ -25943,7 +25952,7 @@ async function readGeminiStructuredStream(response, startedAt, provider, onMiles
 async function callStreamingBootstrapModel(client, request) {
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client);
+  const thinkingLevel = configuredThinkingLevel(request, client);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema ? {
@@ -26138,7 +26147,7 @@ async function callStructuredModel(client, request) {
   }
   const startedAt = Date.now();
   const deadlineAt = requestDeadline(client);
-  const thinkingLevel = request.thinkingLevel ?? configuredThinkingLevel(request.label, client);
+  const thinkingLevel = configuredThinkingLevel(request, client);
   const provider = modelProvider(client);
   const providerName = providerLabel(provider);
   const requestBody = structuredModelRequestBody(client, request, thinkingLevel);
@@ -26272,12 +26281,13 @@ async function callStructuredModel(client, request) {
         const code = requestErrorCode(provider, status, body2);
         if (request.confidential) {
           const message = providerErrorMessage(body2) ?? body2;
+          const globalAuth = status === 403 && provider !== "openai-compatible" && isGlobalGoogleDenial(body2, message, client.model);
           throw new ToolExecutionError(
             code,
             `${providerName} ${request.label} failed (${status})`,
             void 0,
             void 0,
-            { status, image: isVisionRefusal(message), model: isModelRefusal(message, client.model) }
+            { status, globalAuth, image: !globalAuth && isVisionRefusal(message), model: isModelRefusal(message, client.model) }
           );
         }
         throw new ToolExecutionError(
@@ -27043,18 +27053,29 @@ function resolveWorksheetTranscriptionRoute(primary) {
   return Object.freeze({ ...primary, model: WORKSHEET_FLASH_MODEL });
 }
 function worksheetTranscriptionThinkingLevel(client, env = process.env) {
+  if (!usesGoogleThinkingLevels(client)) return void 0;
   const flash = (client.provider === "gemini" || client.provider === "vertex") && client.model === WORKSHEET_FLASH_MODEL;
-  return parseThinkingLevel(env.OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL, "OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL") ?? parseThinkingLevel(env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? (flash ? "MINIMAL" : void 0);
+  const level = parseThinkingLevel(env.OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL, "OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL") ?? parseThinkingLevel(env.OLL_THINKING_LEVEL, "OLL_THINKING_LEVEL") ?? (flash ? "MINIMAL" : void 0);
+  return thinkingLevelForModel(client.model, level);
+}
+function isGlobalGoogleDenial(body2, message, model) {
+  if (/\b(?:API_KEY_[A-Z_]+|ACCESS_TOKEN_(?:SCOPE_INSUFFICIENT|EXPIRED|INVALID)|SERVICE_DISABLED|BILLING_DISABLED|CONSUMER_INVALID|PROJECT_DELETED)\b/iu.test(body2)) return true;
+  const text3 = message.replaceAll("_", " ");
+  if (/\b(?:billing|insufficient (?:authentication )?scopes?|invalid (?:credentials?|api key)|api key (?:is )?(?:invalid|expired|blocked|not valid))\b/iu.test(text3)) return true;
+  if (/\b(?:permission denied (?:on|for) (?:resource )?project|project (?:is )?disabled)\b/iu.test(text3)) return true;
+  if (/\bmodels?\b/iu.test(text3) || message.includes(model)) return false;
+  return /\b(?:projects?|api[ -]?key|credentials?|access token)\b/iu.test(text3);
 }
 function isModelRefusal(message, model) {
   const text3 = message.replaceAll("_", " ");
-  if (/\bthinking ?(?:level|config)\b/iu.test(text3)) return true;
+  if (/\bthinking ?(?:level|config)\b/iu.test(text3) && /\b(?:unsupported|invalid|unknown|not (?:supported|allowed)|does not support|cannot)\b/iu.test(text3)) return true;
   if (!/\bmodels?\b/iu.test(text3) && !message.includes(model)) return false;
   return /\b(?:invalid model|bad request for model|unknown|unsupported|unavailable|disabled|not (?:found|supported|available|enabled|allowed|accessible)|does not (?:exist|support)|access|permission)\b/iu.test(text3);
 }
 function canRetryWorksheetWithPrimary(error) {
   if (!(error instanceof ToolExecutionError) || !error.refusal) return false;
-  const { status, image, model } = error.refusal;
+  const { status, image, model, globalAuth } = error.refusal;
+  if (globalAuth) return false;
   if (status === 403 || status === 404) return true;
   return (status === 400 || status === 422) && error.code !== "GEMINI_AUTH_FAILED" && (image || model);
 }
@@ -27070,6 +27091,7 @@ async function transcribeWorksheet(rawInput, startedAt) {
     const transcriptionRoute = resolveWorksheetTranscriptionRoute(primaryRoute);
     const deadline = startedAt + WORKSHEET_READING_MS;
     const client = await createStructuredModelClient(transcriptionRoute, deadline);
+    client.deadlineAt = Math.min(client.deadlineAt ?? Infinity, deadline, startedAt + client.timeoutMs);
     const read8 = (reader) => callStructuredModel(reader, {
       label: "worksheet-transcription",
       confidential: true,
@@ -27083,7 +27105,7 @@ async function transcribeWorksheet(rawInput, startedAt) {
     try {
       raw = await read8(client);
     } catch (error) {
-      if (transcriptionRoute.model === primaryRoute.model || !canRetryWorksheetWithPrimary(error) || Date.now() >= (client.deadlineAt ?? deadline)) throw error;
+      if (transcriptionRoute.model === primaryRoute.model || !canRetryWorksheetWithPrimary(error) || Date.now() >= client.deadlineAt) throw error;
       const model = primaryRoute.model;
       const endpoint = client.endpoint.replace(/\/models\/[^/]+:generateContent$/u, `/models/${encodeURIComponent(model)}:generateContent`);
       if (endpoint === client.endpoint) throw error;
