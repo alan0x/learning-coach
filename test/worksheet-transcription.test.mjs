@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import Ajv from "ajv";
+import { resolveWorksheetTranscriptionRoute, worksheetTranscriptionThinkingLevel } from "../main";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
@@ -21,17 +22,20 @@ const request = (change = {}) => ({
 const box = (label, texts, change = {}) => ({ label, readable: true, texts, changed: false, other_reading: "", confidence: "high", ...change });
 const all = [box("2", ["14"]), box("4", ["3/4"]), box("5", ["3", "2"])];
 
-/** Runs the built tool against a model that answers `reply`: an object, a text, or `{ status, body }`. */
-async function run(input, reply, { route = "gemini", files = { "sheet.png": PNG }, attempts = "1", extra = {} } = {}) {
-  const requests = [];
+/** Runs the built tool against a local model. A function can choose a different reply for each attempt. */
+async function run(input, respond, { route = "gemini", model, files = { "sheet.png": PNG }, attempts = "1", extra = {} } = {}) {
+  const requests = [], calls = [];
   const server = createServer(async (incoming, response) => {
     let body = ""; for await (const chunk of incoming) body += chunk;
     requests.push(JSON.parse(body));
+    calls.push({ url: incoming.url, credential: incoming.headers["x-goog-api-key"] ?? incoming.headers.authorization });
+    const reply = typeof respond === "function" ? respond(calls.length) : respond;
     if (reply?.hang) return;
+    if (reply?.requestId) response.setHeader("x-request-id", reply.requestId);
     if (reply?.raw) { response.writeHead(200, { "content-type": reply.type ?? "application/json" }); response.end(reply.raw(body)); return; }
     if (reply?.status) { response.writeHead(reply.status, { "content-type": "application/json" }); response.end(JSON.stringify(typeof reply.body === "function" ? reply.body(body) : reply.body ?? {})); return; }
     const text = typeof reply === "string" ? reply : JSON.stringify(reply);
-    if (route === "gemini") {
+    if (route !== "openai") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }] }));
     } else {
@@ -45,10 +49,13 @@ async function run(input, reply, { route = "gemini", files = { "sheet.png": PNG 
     for (const [name, data] of Object.entries(files)) await writeFile(join(workDirectory, name), data);
     const base = `http://127.0.0.1:${server.address().port}`;
     // Named one by one: nothing of this machine's own model settings or keys reaches the tool.
-    const env = { PATH: process.env.PATH, HOME: workDirectory, TMPDIR: workDirectory, OLL_MODEL_REQUEST_ATTEMPTS: attempts, OCTOS_WORK_DIR: workDirectory, ...extra,
-      ...(route === "gemini"
-        ? { OCTOS_PROFILE_LLM_PROVIDER: "google", OCTOS_PROFILE_LLM_MODEL: "gemini-test", GEMINI_API_KEY: "fixture-key-123", GEMINI_BASE_URL: base }
-        : { OLL_PROVIDER: "openai-compatible", OLL_MODEL: "text-model", OPENAI_API_KEY: "fixture-key-123", OPENAI_BASE_URL: base }) };
+    const providers = {
+      gemini: { OCTOS_PROFILE_LLM_PROVIDER: "google", OCTOS_PROFILE_LLM_MODEL: model ?? "gemini-test", GEMINI_API_KEY: "fixture-key-123", OCTOS_PROFILE_LLM_BASE_URL: base },
+      vertex: { OCTOS_PROFILE_LLM_PROVIDER: "vertex", OCTOS_PROFILE_LLM_MODEL: model ?? "gemini-test", VERTEX_ACCESS_TOKEN: "fixture-token-123",
+        GOOGLE_CLOUD_PROJECT: "test-project", GOOGLE_CLOUD_LOCATION: "global", VERTEX_BASE_URL: base, VERTEX_REQUEST_ATTEMPTS: attempts },
+      openai: { OLL_PROVIDER: "openai-compatible", OLL_MODEL: model ?? "text-model", OPENAI_API_KEY: "fixture-key-123", OPENAI_BASE_URL: base },
+    };
+    const env = { PATH: process.env.PATH, HOME: workDirectory, TMPDIR: workDirectory, OLL_MODEL_REQUEST_ATTEMPTS: attempts, OCTOS_WORK_DIR: workDirectory, ...extra, ...providers[route] };
     const child = spawn(resolve(root, "main"), [TOOL], { env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "", stderr = "";
     child.stdout.on("data", (chunk) => { stdout += chunk; });
@@ -59,7 +66,7 @@ async function run(input, reply, { route = "gemini", files = { "sheet.png": PNG 
     assert.equal(lines.length, 1, `one result: ${stdout}\n${stderr}`);
     const traces = await readdir(join(workDirectory, "study", "oll")).catch(() => []);
     const trace = traces.length ? await readFile(join(workDirectory, "study", "oll", traces[0]), "utf8") : "";
-    return { exitCode, stderr, trace, requests, result: JSON.parse(lines[0]) };
+    return { exitCode, stderr, trace, requests, calls, result: JSON.parse(lines[0]) };
   } finally {
     server.closeAllConnections();
     await new Promise((done) => server.close(done));
@@ -73,6 +80,144 @@ const failed = (outcome, code, retryable) => {
   assert.deepEqual(outcome.result.structured_metadata, { error_code: code, retryable });
   assert.equal(outcome.result.error_code, code);
 };
+
+const flash = "gemini-3.6-flash";
+const highTier = ["gemini-helium", "gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-2.5-pro"];
+const unchanged = ["gemini-3-flash-preview", "gemini-2.5-flash", "gemini-helium-custom", "gemini-3.1-pro", "models/gemini-helium", "custom-pro"];
+const thinking = (body) => body.generationConfig.thinkingConfig.thinkingLevel;
+
+test("only exact high-tier Google routes change model, preserving the profile and its revision", () => {
+  for (const provider of ["gemini", "vertex", "openai-compatible", "other"]) {
+    for (const model of [...highTier, flash, ...unchanged]) {
+      const primary = Object.freeze({ source: "profile", configRevision: "rev-1", provider, model });
+      const route = resolveWorksheetTranscriptionRoute(primary);
+      const google = provider === "gemini" || provider === "vertex";
+      if (google && highTier.includes(model)) assert.deepEqual(route, { ...primary, model: flash });
+      else assert.equal(route, primary);
+      assert.equal(worksheetTranscriptionThinkingLevel(primary, {}), google && model === flash ? "MINIMAL" : undefined);
+    }
+  }
+});
+
+test("worksheet thinking honors explicit levels and ignores selection classification settings", async () => {
+  const client = { provider: "gemini", model: flash };
+  for (const [extra, expected] of [
+    [{ OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL: "HIGH" }, "MINIMAL"],
+    [{ OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL: "  ", OLL_THINKING_LEVEL: "medium" }, "MEDIUM"],
+    [{ OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL: " high ", OLL_THINKING_LEVEL: "LOW" }, "HIGH"],
+  ]) {
+    assert.equal(worksheetTranscriptionThinkingLevel(client, extra), expected);
+    const outcome = await run(request(), { boxes: all }, { model: "gemini-helium", extra });
+    assert.equal(thinking(outcome.requests[0]), expected);
+  }
+  assert.throws(() => worksheetTranscriptionThinkingLevel(client, { OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL: "off" }),
+    /OLL_WORKSHEET_TRANSCRIPTION_THINKING_LEVEL/);
+});
+
+test("the built tool sends the selected model and thinking level on the wire", async () => {
+  for (const model of [...highTier, flash, ...unchanged]) {
+    const outcome = await run(request(), { boxes: all }, { model, extra: { OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL: "HIGH" } });
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    const fast = highTier.includes(model) || model === flash;
+    assert.deepEqual(outcome.calls, [{ url: `/models/${encodeURIComponent(fast ? flash : model.replace(/^models\//u, ""))}:generateContent`, credential: "fixture-key-123" }]);
+    assert.equal(thinking(outcome.requests[0]), fast ? "MINIMAL" : "LOW");
+  }
+  const outcome = await run(request(), { boxes: all }, { route: "openai", model: "gemini-helium" });
+  assert.equal(outcome.requests[0].model, "gemini-helium");
+  assert.equal(outcome.requests[0].generationConfig, undefined);
+  assert.equal(outcome.requests[0].thinkingConfig, undefined);
+});
+
+test("a denied or absent Flash model falls back once with the same credentials, image and profile", async () => {
+  for (const route of ["gemini", "vertex"]) {
+    for (const status of [403, 404]) {
+      const outcome = await run(request(), (attempt) => attempt === 1
+        ? { status, body: (body) => ({ error: { message: `private refusal fixture-key-123 fixture-token-123 ${body}` } }) }
+        : { requestId: "private-header", raw: () => JSON.stringify({
+            usageMetadata: { trafficType: "private-traffic" },
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ boxes: [box("2", ["90817263"])] }) }] } }],
+          }) },
+      { route, model: "gemini-helium", attempts: "3", extra: {
+        OLL_DEBUG_GENERATION: "1", OCTOS_PROFILE_LLM_CONFIG_REVISION: "rev-1", OLL_SELECTION_CLASSIFICATION_THINKING_LEVEL: "HIGH",
+      } });
+      assert.equal(outcome.exitCode, 0, outcome.stderr);
+      assert.equal(items(outcome)[0].text, "90817263");
+      const prefix = route === "vertex" ? "/projects/test-project/locations/global/publishers/google" : "";
+      assert.deepEqual(outcome.calls, [flash, "gemini-helium"].map((model) => ({
+        url: `${prefix}/models/${model}:generateContent`, credential: route === "vertex" ? "Bearer fixture-token-123" : "fixture-key-123",
+      })));
+      assert.deepEqual(outcome.requests.map(thinking), ["MINIMAL", "LOW"]);
+      assert.deepEqual(outcome.requests[1].contents, outcome.requests[0].contents);
+      const events = outcome.trace.trim().split("\n").map(JSON.parse);
+      const fallbacks = events.filter((event) => event.status === "fallback_to_primary");
+      assert.equal(fallbacks.length, 1);
+      assert.equal(fallbacks[0].stage, "worksheet-transcription");
+      assert.equal(fallbacks[0].from_model, flash);
+      assert.equal(fallbacks[0].to_model, "gemini-helium");
+      assert.deepEqual(events.filter((e) => e.stage === "model-call" && e.status === "started").map((e) => e.config_revision), ["rev-1", "rev-1"]);
+      for (const secret of ["private refusal", "fixture-key-123", "fixture-token-123", "private-header", "private-traffic", "90817263", PNG.toString("base64").slice(8, 40)]) {
+        assert.ok(!(outcome.stderr + outcome.trace).includes(secret));
+      }
+    }
+  }
+});
+
+test("model and image refusals allow fallback, and the primary only gets one attempt", async () => {
+  for (const message of ["Unsupported model", "This endpoint does not support image inputs", "Invalid thinkingLevel", "MODEL_NOT_FOUND"]) {
+    const outcome = await run(request(), (attempt) => attempt === 1
+      ? { status: 400, body: { error: { message } } }
+      : { status: 503, body: (body) => ({ error: { message: `private reply fixture-key-123 ${body}` } }) },
+    { model: "gemini-2.5-pro", attempts: "3", extra: { OLL_DEBUG_GENERATION: "1" } });
+    failed(outcome, "WORKSHEET_READING_FAILED", true);
+    assert.equal(outcome.calls[1].url, "/models/gemini-2.5-pro:generateContent");
+    assert.deepEqual(outcome.requests.map(thinking), ["MINIMAL", "LOW"]);
+    const kept = outcome.stderr + outcome.trace + JSON.stringify(outcome.result);
+    for (const secret of [message, "private reply", "fixture-key-123", PNG.toString("base64").slice(8, 40)]) assert.ok(!kept.includes(secret));
+  }
+});
+
+test("no fallback for unchanged routes, invalid keys, unrelated requests, rate limits, server errors or invalid replies", async () => {
+  for (const [model, reply] of [
+    [flash, { status: 404 }], ["custom-pro", { status: 403 }],
+    ["gemini-helium", { status: 400, body: { error: { message: "Invalid image data for this model" } } }],
+    ["gemini-helium", { status: 400, body: { error: { message: "No model access", details: [{ reason: "API_KEY_INVALID" }] } } }],
+    ["gemini-helium", { status: 401 }], ["gemini-helium", { status: 429 }], ["gemini-helium", { status: 503 }],
+    ["gemini-helium", "not JSON"],
+  ]) {
+    const outcome = await run(request(), reply, { model });
+    assert.equal(outcome.result.success, false);
+    assert.equal(outcome.calls.length, 1);
+    assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
+  }
+});
+
+test("a refusal arriving after the worksheet deadline cannot start another request", async () => {
+  // Advance the child's clock when the response arrives, without actually waiting a minute.
+  const preload = `
+    const original = globalThis.fetch, now = Date.now;
+    globalThis.fetch = async (...args) => {
+      const response = await original(...args);
+      Date.now = () => now() + 60001;
+      return response;
+    };`;
+  const outcome = await run(request(), { status: 404 }, { model: "gemini-helium", extra: {
+    NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(preload)}`,
+  } });
+  failed(outcome, "WORKSHEET_READING_FAILED", true);
+  assert.equal(outcome.calls.length, 1);
+  assert.doesNotMatch(outcome.trace, /fallback_to_primary/u);
+});
+
+test("a stalled Flash request or primary fallback stops at the server's shorter deadline", async () => {
+  for (const stallAt of [1, 2]) {
+    const start = Date.now();
+    const outcome = await run(request(), (attempt) => attempt === stallAt ? { hang: true } : { status: 404 },
+      { model: "gemini-helium", attempts: "3", extra: { OLL_TOTAL_TIMEOUT_MS: "600" } });
+    failed(outcome, "WORKSHEET_READING_FAILED", true);
+    assert.equal(outcome.calls.length, stallAt);
+    assert.ok(Date.now() - start < 10_000);
+  }
+});
 
 test("each answer comes back as written, for its own question, in the agreed form", async () => {
   const outcome = await run(request(), { boxes: all });
