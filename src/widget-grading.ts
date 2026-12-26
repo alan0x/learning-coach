@@ -2,7 +2,9 @@ import { parse, type AnyNode } from "acorn";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 const gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
-// Bare "right" can be a direction. In a right/wrong pair the other verdict supplies the feedback flag.
+const bareRight = /^\s*right[\s.!?。！？]*$/iu;
+const directionText = /\b(?:left|up|down|center|north|south|east|west)\b/iu;
+const inlineText = new Set(["span", "b", "strong", "em", "i", "small", "sub", "sup", "mark"]);
 const verdictText = /\b(?:correct|incorrect|wrong|(?:you['’]re|you are|that['’]s|that is|got it) right|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
 const answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
 const scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
@@ -55,9 +57,13 @@ function scriptGradesAnswers(source: string): boolean {
   const summaries = new Map<ScriptFunction, number>();
   let grading = false;
   const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
-  const gradedWrite = input | comparison | feedback | display;
+  const right = 32, direction = 64, rightWrite = 128;
+  const comparedInputWrite = input | comparison | display;
+  const gradedWrite = comparedInputWrite | feedback;
   const checkWrite = (flags: number) => {
     if ((flags & gradedWrite) === gradedWrite || ((flags & display) && (flags & explicitPrompt))) grading = true;
+    // A write inside an if may still have a directional counterpart in the other branch.
+    if ((flags & right) && (flags & comparedInputWrite) === comparedInputWrite) return flags | rightWrite;
     return flags;
   };
   const values = new Map<string, number>();
@@ -69,7 +75,9 @@ function scriptGradesAnswers(source: string): boolean {
         const text = node.type === "Literal" ? node.value : node.value.cooked;
         if (typeof text !== "string") return 0;
         if (gradingPrompt.test(text)) return feedback | explicitPrompt;
-        return verdictText.test(text) ? feedback : 0;
+        if (verdictText.test(text)) return feedback;
+        if (bareRight.test(text)) return right;
+        return directionText.test(text) ? direction : 0;
       }
       case "Identifier": {
         const declaration = declarationOf(node);
@@ -85,7 +93,8 @@ function scriptGradesAnswers(source: string): boolean {
       case "IfStatement":
       case "ConditionalExpression": {
         const test = inspect(node.test, condition) | condition;
-        return test | inspect(node.consequent, test) | (node.alternate ? inspect(node.alternate, test) : 0);
+        const branches = inspect(node.consequent, test) | (node.alternate ? inspect(node.alternate, test) : 0);
+        return test | (branches & direction ? branches & ~(right | rightWrite) : branches);
       }
       case "LogicalExpression": {
         const left = inspect(node.left, condition);
@@ -141,25 +150,27 @@ function scriptGradesAnswers(source: string): boolean {
       }
     }
   }
-  inspect(program);
-  return grading;
+  const programFlags = inspect(program);
+  return grading || Boolean(programFlags & rightWrite);
 }
 
 export function widgetGradesAnswers(html: string): boolean {
   let grading = false;
-  function read(node: DefaultTreeAdapterMap["childNode"]): string {
+  function read(node: DefaultTreeAdapterMap["childNode"], hidden = false): string {
     if ("value" in node) return node.value;
     if (!("tagName" in node) || node.tagName === "style") return "";
     if (node.tagName === "script") {
-      grading ||= scriptGradesAnswers(node.childNodes.map(read).join(""));
+      grading ||= scriptGradesAnswers(node.childNodes.map((child) => read(child)).join(""));
       return "";
     }
-    const text = node.childNodes.map(read).join(" ");
-    if (node.attrs.some(({ name }) => name === "hidden")) return "";
+    hidden ||= node.attrs.some(({ name }) => name === "hidden");
+    const text = node.childNodes.map((child) => read(child, hidden)).join("");
+    if (hidden) return "";
     const button = node.tagName === "input" && node.attrs.some(({ name, value }) => name === "type" && value === "button");
     const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || (button && name === "value"));
-    return [text, ...labels.map(({ value }) => value)].join(" ");
+    grading ||= labels.some(({ value }) => gradingPrompt.test(value));
+    return inlineText.has(node.tagName) ? text : ` ${text} `;
   }
-  const text = parseFragment(html).childNodes.map(read).join(" ");
+  const text = parseFragment(html).childNodes.map((child) => read(child)).join("");
   return grading || gradingPrompt.test(text);
 }

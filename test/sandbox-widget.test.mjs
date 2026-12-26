@@ -303,21 +303,26 @@ test("disabled widget attempts never leak field names to retries or reach a play
   }
 });
 
-test("disabled widgets never reach a targeted visual parameters repair", async () => {
+test("widgets disabled or omitted for schema size never reach a targeted visual parameters repair", async () => {
   const course = { ...outline, course_visuals: [{ required_features: ["cartesian_function_curve"],
     use_sections: [1], first_drawn_section: 1, relation: "primary" }] };
   const parameters = { title: "Line", sandbox_widget: { content: { html: "unsolicited-page" } },
     labels: [{ text: "Origin", widget_state: { state: "unsolicited-state" } }] };
   const first_section = { moments: [{ narration: "Observe the line.", delivery: "neutral",
     visual_creates: [{ course_visual: 1, content: { parameters } }] }] };
-  for (const sandbox_widgets_enabled of [false, undefined]) {
+  for (const [sandbox_widgets_enabled, offered_recipes] of [
+    [false, ["function_plot"]],
+    [undefined, ["function_plot"]],
+    [true, ["figure", "solid_3d", "function_plot"]],
+  ]) {
     const requests = [];
     await generateLessonPlanWithModel(async (request) => {
       requests.push(request);
       if (request.part === "bootstrap") return JSON.stringify({ outline: course, first_section });
       return JSON.stringify({ parameters: { formulas: ["x"] } });
-    }, { ...input, offered_recipes: ["function_plot"], sandbox_widgets_enabled });
+    }, { ...input, offered_recipes, sandbox_widgets_enabled });
     assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "visual_parameters"]);
+    assert.doesNotMatch(JSON.stringify(requests[0].response_schema), /sandbox_widget|widget_state/);
     assert.doesNotMatch(requests[1].prompt, /sandbox_widget|widget_state|unsolicited-/);
     assert.deepEqual(JSON.parse(requests[1].prompt).visual.written.parameters, {
       title: "Line", labels: [{ text: "Origin" }],
@@ -368,6 +373,9 @@ test("parsed feedback writes and visible grading controls are rejected independe
     quiz('result.textContent = "Check your answer";'),
     quiz('if (guess === 4) result.textContent = "Right!"; else result.textContent = "Incorrect";'),
     quiz('result.textContent = guess === 4 ? "Right" : "Wrong";'),
+    quiz('result.textContent = guess === 4 ? "Right!" : "Not quite.";'),
+    quiz('if (guess === 4) result.textContent = "Right!"; else result.textContent = "Not quite.";'),
+    quiz('result.textContent = "Left"; result.textContent = guess === 4 ? "right" : "";'),
     quiz('result.textContent = guess === 4 ? "You’re right!" : "";'),
     quiz('result.textContent = guess === 4 ? "That\'s right!" : "";'),
     quiz('result.textContent = guess === 4 ? "You got it right!" : "";'),
@@ -376,7 +384,8 @@ test("parsed feedback writes and visible grading controls are rejected independe
     quiz('result.textContent = "得分 " + (guess === 4 ? 1 : 0);'),
     quiz('result.textContent = "分数 " + (guess === 4 ? 1 : 0);'),
     quiz('result.textContent = guess === 4 ? "Score 1" : "Try again";'),
-    ...['<button>Check <span>answers</span></button>', '<input type="button" value="提交答案">']
+    ...['<button>Check <span>answers</span></button>', '<input type="button" value="提交答案">',
+      '<button>Check answer</button><button>Reset</button>', '<button>检查<span>答案</span></button>']
       .map((label) => ({ ...area, html: label + area.html })),
   ]) {
     assert.deepEqual(checkSandboxWidget(content), []);
@@ -385,12 +394,17 @@ test("parsed feedback writes and visible grading controls are rejected independe
 });
 
 test("slider directions are exploratory feedback", () => {
-  for (const direction of ["Left", "Up", "Down", "Center"]) {
+  const out = 'document.getElementById("out").textContent';
+  for (const write of [
+    ...["Left", "Up", "Down", "Center", "North", "South", "East", "West"].map((direction) =>
+      `${out} = Number(slider.value) > 0 ? "Right" : "${direction}";`),
+    `if (Number(slider.value) > 0) ${out} = "right"; else ${out} = "left";`,
+  ]) {
     const content = { ...area, html: page('<input id="slider" type="range" min="-1" max="1"><output id="out"></output>',
       `const slider = document.getElementById("slider");
       function draw(state) {
         if (state === "slide") slider.value = "1";
-        document.getElementById("out").textContent = Number(slider.value) > 0 ? "Right" : "${direction}";
+        ${write}
       }
       slider.addEventListener("input", draw);`) };
     verifyLesson(compileAndValidateLessonPlan(plan(content), enabled).lesson, content);

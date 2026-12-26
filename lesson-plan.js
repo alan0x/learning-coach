@@ -42923,6 +42923,9 @@ function parseFragment(fragmentContext, html, options) {
 
 // src/widget-grading.ts
 var gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
+var bareRight = /^\s*right[\s.!?。！？]*$/iu;
+var directionText = /\b(?:left|up|down|center|north|south|east|west)\b/iu;
+var inlineText = /* @__PURE__ */ new Set(["span", "b", "strong", "em", "i", "small", "sub", "sup", "mark"]);
 var verdictText = /\b(?:correct|incorrect|wrong|(?:you['’]re|you are|that['’]s|that is|got it) right|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
 var answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
 var scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
@@ -42963,9 +42966,12 @@ function scriptGradesAnswers(source) {
   const summaries = /* @__PURE__ */ new Map();
   let grading = false;
   const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
-  const gradedWrite = input | comparison | feedback | display;
+  const right = 32, direction = 64, rightWrite = 128;
+  const comparedInputWrite = input | comparison | display;
+  const gradedWrite = comparedInputWrite | feedback;
   const checkWrite = (flags) => {
     if ((flags & gradedWrite) === gradedWrite || flags & display && flags & explicitPrompt) grading = true;
+    if (flags & right && (flags & comparedInputWrite) === comparedInputWrite) return flags | rightWrite;
     return flags;
   };
   const values = /* @__PURE__ */ new Map();
@@ -42977,7 +42983,9 @@ function scriptGradesAnswers(source) {
         const text8 = node.type === "Literal" ? node.value : node.value.cooked;
         if (typeof text8 !== "string") return 0;
         if (gradingPrompt.test(text8)) return feedback | explicitPrompt;
-        return verdictText.test(text8) ? feedback : 0;
+        if (verdictText.test(text8)) return feedback;
+        if (bareRight.test(text8)) return right;
+        return directionText.test(text8) ? direction : 0;
       }
       case "Identifier": {
         const declaration = declarationOf(node);
@@ -42993,7 +43001,8 @@ function scriptGradesAnswers(source) {
       case "IfStatement":
       case "ConditionalExpression": {
         const test = inspect2(node.test, condition) | condition;
-        return test | inspect2(node.consequent, test) | (node.alternate ? inspect2(node.alternate, test) : 0);
+        const branches = inspect2(node.consequent, test) | (node.alternate ? inspect2(node.alternate, test) : 0);
+        return test | (branches & direction ? branches & ~(right | rightWrite) : branches);
       }
       case "LogicalExpression": {
         const left = inspect2(node.left, condition);
@@ -43046,25 +43055,27 @@ function scriptGradesAnswers(source) {
       }
     }
   }
-  inspect2(program);
-  return grading;
+  const programFlags = inspect2(program);
+  return grading || Boolean(programFlags & rightWrite);
 }
 function widgetGradesAnswers(html) {
   let grading = false;
-  function read8(node) {
+  function read8(node, hidden = false) {
     if ("value" in node) return node.value;
     if (!("tagName" in node) || node.tagName === "style") return "";
     if (node.tagName === "script") {
-      grading ||= scriptGradesAnswers(node.childNodes.map(read8).join(""));
+      grading ||= scriptGradesAnswers(node.childNodes.map((child) => read8(child)).join(""));
       return "";
     }
-    const text9 = node.childNodes.map(read8).join(" ");
-    if (node.attrs.some(({ name }) => name === "hidden")) return "";
+    hidden ||= node.attrs.some(({ name }) => name === "hidden");
+    const text9 = node.childNodes.map((child) => read8(child, hidden)).join("");
+    if (hidden) return "";
     const button = node.tagName === "input" && node.attrs.some(({ name, value: value2 }) => name === "type" && value2 === "button");
     const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || button && name === "value");
-    return [text9, ...labels.map(({ value: value2 }) => value2)].join(" ");
+    grading ||= labels.some(({ value: value2 }) => gradingPrompt.test(value2));
+    return inlineText.has(node.tagName) ? text9 : ` ${text9} `;
   }
-  const text8 = parseFragment(html).childNodes.map(read8).join(" ");
+  const text8 = parseFragment(html).childNodes.map((child) => read8(child)).join("");
   return grading || gradingPrompt.test(text8);
 }
 
@@ -81476,6 +81487,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       attempt: 1,
       turn_id: input.turn_id,
       system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+      // A native visual's parameters never offer widget actions, even when the section does.
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         lesson: { title: plan.title, goals: plan.goals, ...plan.numbers?.length ? { numbers: plan.numbers } : {} },
@@ -81488,7 +81500,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           missing,
           guidance: recipeGuidance(capability2, offeredCapabilities())
         }
-      }, input.sandbox_widgets_enabled === true ? void 0 : (key, value2) => key === "sandbox_widget" || key === "widget_state" ? void 0 : value2),
+      }, (key, value2) => key === "sandbox_widget" || key === "widget_state" ? void 0 : value2),
       response_schema: buildLessonPlanVisualParametersJsonSchema(capability2, isRouteBCapability(capability2) ? routeBRequiredBeyondSchema(capability2, written2).filter((name) => missing.includes(name)) : [])
     });
     const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);

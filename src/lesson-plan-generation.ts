@@ -4529,6 +4529,7 @@ export async function generateLessonPlanWithModel(
       attempt: 1,
       turn_id: input.turn_id,
       system_prompt: withContextRules(VISUAL_PARAMETERS_SYSTEM_PROMPT, context),
+      // A native visual's parameters never offer widget actions, even when the section does.
       prompt: JSON.stringify({
         course_context: compactModelContext(context),
         lesson: { title: plan.title, goals: plan.goals, ...(plan.numbers?.length ? { numbers: plan.numbers } : {}) },
@@ -4537,8 +4538,7 @@ export async function generateLessonPlanWithModel(
         visual: { ...(position !== undefined ? { course_visual: position } : {}), ...(moment !== undefined ? { moment, narration: narration[moment - 1] } : {}),
           written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
           guidance: recipeGuidance(capability, offeredCapabilities()) },
-      }, input.sandbox_widgets_enabled === true ? undefined
-        : (key, value) => key === "sandbox_widget" || key === "widget_state" ? undefined : value),
+      }, (key, value) => key === "sandbox_widget" || key === "widget_state" ? undefined : value),
       response_schema: buildLessonPlanVisualParametersJsonSchema(capability, isRouteBCapability(capability) ? routeBRequiredBeyondSchema(capability, written).filter((name) => missing.includes(name)) : []),
     });
     const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
