@@ -192,6 +192,10 @@ test("invalid state, bindings, phase order, revisions and grading are refused", 
       s.moments[0].actions[0].timing = "after_speech";
       s.moments[0].actions.push({ action: "widget_state", state: "slide", timing: "before_speech" });
     }, /before it is written/],
+    [(_, s) => {
+      delete s.moments[0].actions[0].timing;
+      s.moments[0].actions.push({ action: "widget_state", state: "slide", timing: "before_speech" });
+    }, /before it is written/],
     [(_, s) => s.moments[1].actions.unshift({ action: "revise", kind: "sandbox_widget",
       reference: { source: "local_board_item", moment: 1, item: 1 } }), /cannot be revised/],
     [(_, s) => s.student_activities = [{ kind: "numeric_answer", prompt: "Area?", answer: "4", check: "2+2",
@@ -299,6 +303,28 @@ test("disabled widget attempts never leak field names to retries or reach a play
   }
 });
 
+test("disabled widgets never reach a targeted visual parameters repair", async () => {
+  const course = { ...outline, course_visuals: [{ required_features: ["cartesian_function_curve"],
+    use_sections: [1], first_drawn_section: 1, relation: "primary" }] };
+  const parameters = { title: "Line", sandbox_widget: { content: { html: "unsolicited-page" } },
+    labels: [{ text: "Origin", widget_state: { state: "unsolicited-state" } }] };
+  const first_section = { moments: [{ narration: "Observe the line.", delivery: "neutral",
+    visual_creates: [{ course_visual: 1, content: { parameters } }] }] };
+  for (const sandbox_widgets_enabled of [false, undefined]) {
+    const requests = [];
+    await generateLessonPlanWithModel(async (request) => {
+      requests.push(request);
+      if (request.part === "bootstrap") return JSON.stringify({ outline: course, first_section });
+      return JSON.stringify({ parameters: { formulas: ["x"] } });
+    }, { ...input, offered_recipes: ["function_plot"], sandbox_widgets_enabled });
+    assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "visual_parameters"]);
+    assert.doesNotMatch(requests[1].prompt, /sandbox_widget|widget_state|unsolicited-/);
+    assert.deepEqual(JSON.parse(requests[1].prompt).visual.written.parameters, {
+      title: "Line", labels: [{ text: "Origin" }],
+    });
+  }
+});
+
 test("later sections get their own widget and never receive an earlier page's source", async () => {
   const requests = [];
   const course = {
@@ -336,9 +362,15 @@ test("parsed feedback writes and visible grading controls are rejected independe
   for (const content of [
     selfGraded,
     quiz('function show(message) { result.textContent = message; } show(guess === 4 ? "Right!" : "Try again");'),
+    quiz('show(guess === 4 ? "Right" : "Try again"); function show(t) { write(t); } function write(t) { result.textContent = t; }'),
+    quiz('show(guess === 4 ? "Correct" : "Wrong"); function show(t) { result.textContent = t; } { function show(t) { return t; } }'),
     quiz('let score = 0; if (guess === 4) score += 1; result.textContent = String(score);'),
     quiz('result.textContent = "Check your answer";'),
     quiz('if (guess === 4) result.textContent = "Right!"; else result.textContent = "Incorrect";'),
+    quiz('result.textContent = guess === 4 ? "Right" : "Wrong";'),
+    quiz('result.textContent = guess === 4 ? "You’re right!" : "";'),
+    quiz('result.textContent = guess === 4 ? "That\'s right!" : "";'),
+    quiz('result.textContent = guess === 4 ? "You got it right!" : "";'),
     quiz('const ok = guess === 4; const message = ok ? "答对了" : "答错了"; result.textContent = message;'),
     quiz('result.textContent = guess !== 4 ? "错误" : "正确";'),
     quiz('result.textContent = "得分 " + (guess === 4 ? 1 : 0);'),
@@ -349,6 +381,19 @@ test("parsed feedback writes and visible grading controls are rejected independe
   ]) {
     assert.deepEqual(checkSandboxWidget(content), []);
     assert.throws(() => validateLessonPlan(plan(content), enabled), /Remove grading/);
+  }
+});
+
+test("slider directions are exploratory feedback", () => {
+  for (const direction of ["Left", "Up", "Down", "Center"]) {
+    const content = { ...area, html: page('<input id="slider" type="range" min="-1" max="1"><output id="out"></output>',
+      `const slider = document.getElementById("slider");
+      function draw(state) {
+        if (state === "slide") slider.value = "1";
+        document.getElementById("out").textContent = Number(slider.value) > 0 ? "Right" : "${direction}";
+      }
+      slider.addEventListener("input", draw);`) };
+    verifyLesson(compileAndValidateLessonPlan(plan(content), enabled).lesson, content);
   }
 });
 
@@ -367,12 +412,18 @@ test("comments, inert identifiers and ordinary controls are safe for exploration
   verifyLesson(compileAndValidateLessonPlan(plan(lens), enabled).lesson, lens);
 });
 
-test("a self-grading bootstrap and its first repair are refused before playback", async () => {
+test("hoisted grading helpers and adjacent grading controls are refused before playback", async () => {
+  const hoisted = quiz('show(guess === 4 ? "Correct!" : "Wrong!"); function show(text) { result.textContent = text; }');
+  const adjacent = { ...area, html: "<div><button>Check answer</button><button>Reset</button></div>" + area.html };
+  for (const content of [hoisted, adjacent]) {
+    assert.deepEqual(checkSandboxWidget(content), []);
+    assert.throws(() => compileAndValidateLessonPlan(plan(content), enabled), /Remove grading/);
+  }
   const requests = [], prefixes = [];
   const result = await generateLessonPlanWithModel(async (request) => {
     requests.push(request);
-    if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(selfGraded) });
-    return JSON.stringify(repairSection(requests.length === 2 ? selfGraded : area));
+    if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(hoisted) });
+    return JSON.stringify(repairSection(requests.length === 2 ? adjacent : area));
   }, input, {
     compile: { sandbox_widgets_enabled: false },
     on_playable_prefix: ({ compiled }) => prefixes.push(compiled.lesson),
@@ -407,6 +458,25 @@ test("repair diagnostics name authored fields and bound oversized state values",
   verifyLesson(generated.lesson, area);
 });
 
+test("phase-order repairs identify the authored widget state timing without internal aliases", async () => {
+  const first_section = section(area);
+  const [first, second] = first_section.moments;
+  first.sandbox_widget.timing = "after_speech";
+  first.widget_state = second.widget_state;
+  delete second.widget_state;
+  const requests = [];
+  const result = await generateLessonPlanWithModel(async (request) => {
+    requests.push(request);
+    if (request.part === "bootstrap") return JSON.stringify({ outline, first_section });
+    return JSON.stringify(repairSection(area));
+  }, input);
+  assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "section"]);
+  const error = JSON.parse(JSON.parse(requests[1].prompt).previous_validation_error);
+  assert.match(error.path, /moments\[0\]\.widget_state\.timing$/);
+  assert.doesNotMatch(error.message, /section-\d+-moment-|\.actions\[/);
+  verifyLesson(result.lesson, area);
+});
+
 test("three retained frames leave the fourth section native cards, including on retry", async () => {
   const course = { ...outline, request_coverage: [{ treatment: "teach", sections: [1, 2, 3, 4] }],
     sections: [area.title, motion.title, "Compare trajectories", "Summarize the observations"].map((purpose) => ({ purpose })) };
@@ -431,14 +501,18 @@ test("three retained frames leave the fourth section native cards, including on 
   assert.throws(() => compileAndValidateLessonPlan(direct, enabled), /frames are in use/);
 });
 
-test("focus and pointing resolve to the widget after it is written", async () => {
+for (const timing of ["after_speech", undefined]) test(`focus and pointing follow a widget with ${timing ?? "omitted"} timing`, async () => {
   const first_section = section(area);
-  first_section.moments[0].sandbox_widget.timing = "after_speech";
+  first_section.moments[0].sandbox_widget.timing = timing;
   for (const moment of first_section.moments) {
     moment.focuses = [{ intent: "Watch the triangle", timing: "before_speech" }];
     moment.points = [{ timing: "before_speech" }];
   }
-  const result = await generateLessonPlanWithModel(async () => JSON.stringify({ outline, first_section }), input);
+  const result = await generateLessonPlanWithModel(async (request) => {
+    assert.equal(request.part, "bootstrap", JSON.parse(request.prompt).previous_validation_error);
+    return JSON.stringify({ outline, first_section });
+  }, input);
+  assert.equal(result.model_calls, 1);
   const beats = result.lesson.steps[0].beats;
   const write = beats[0].actions.find((a) => a.kind === "sandbox_widget");
   for (const [index, beat] of beats.entries()) {
@@ -448,7 +522,7 @@ test("focus and pointing resolve to the widget after it is written", async () =>
     assert.equal(point.target, write.as);
     if (index === 0) for (const action of [focus, point]) {
       assert.ok(beat.actions.indexOf(write) < beat.actions.indexOf(action));
-      assert.equal(action.when, "after_speech");
+      assert.equal(action.when, timing ?? "during_speech");
     }
   }
   assert.equal(result.lesson.lesson.tasks, undefined);

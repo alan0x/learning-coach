@@ -2,7 +2,8 @@ import { parse, type AnyNode } from "acorn";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 const gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
-const verdictText = /\b(?:correct|incorrect|wrong|right(?!\s+(?:angle|side|triangle|lens))|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
+// Bare "right" can be a direction. In a right/wrong pair the other verdict supplies the feedback flag.
+const verdictText = /\b(?:correct|incorrect|wrong|(?:you['’]re|you are|that['’]s|that is|got it) right|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
 const answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
 const scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
 
@@ -12,10 +13,46 @@ function widgetMemberName(node: AnyNode): string | undefined {
   return node.property.type === "Literal" ? String(node.property.value) : undefined;
 }
 
+function* scriptChildren(node: AnyNode): Iterable<AnyNode> {
+  for (const value of Object.values(node)) {
+    for (const child of Array.isArray(value) ? value : [value]) {
+      if (child && typeof child.type === "string") yield child;
+    }
+  }
+}
+
+type ScriptFunction = Extract<AnyNode, { type: "FunctionDeclaration" }>;
+
+// Index the entire script first, including helpers declared inside event handlers.
+// Keep sibling blocks separate when they use the same helper name.
+function indexFunctions(program: AnyNode) {
+  type Scope = { declarations: Map<string, ScriptFunction>; parent?: Scope };
+  const scopes = new Map<AnyNode, Scope>();
+  function index(node: AnyNode, scope: Scope) {
+    if (node.type === "BlockStatement" || node.type === "SwitchStatement") {
+      scope = { declarations: new Map(), parent: scope };
+    }
+    if (node.type === "FunctionDeclaration" && node.id) scope.declarations.set(node.id.name, node);
+    if (node.type === "Identifier") scopes.set(node, scope);
+    for (const child of scriptChildren(node)) index(child, scope);
+  }
+  index(program, { declarations: new Map() });
+  return (node: AnyNode) => {
+    if (node.type !== "Identifier") return undefined;
+    for (let scope = scopes.get(node); scope; scope = scope.parent) {
+      const declaration = scope.declarations.get(node.name);
+      if (declaration) return declaration;
+    }
+  };
+}
+
 // OLL has already bounded script size, depth and syntax. Walk the parsed expressions,
 // propagating input, comparisons and verdicts through local values and branches.
 // Selector strings and property names are not feedback displayed by the page.
 function scriptGradesAnswers(source: string): boolean {
+  const program = parse(source, { ecmaVersion: 2022 });
+  const declarationOf = indexFunctions(program);
+  const summaries = new Map<ScriptFunction, number>();
   let grading = false;
   const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
   const gradedWrite = input | comparison | feedback | display;
@@ -34,8 +71,11 @@ function scriptGradesAnswers(source: string): boolean {
         if (gradingPrompt.test(text)) return feedback | explicitPrompt;
         return verdictText.test(text) ? feedback : 0;
       }
-      case "Identifier":
+      case "Identifier": {
+        const declaration = declarationOf(node);
+        if (declaration) return inspect(declaration);
         return values.get(node.name) ?? (/^(?:guess|answer|response|答案)$/iu.test(node.name) ? input : 0);
+      }
       case "MemberExpression":
         return /^(?:value|valueAsNumber|checked)$/u.test(widgetMemberName(node) ?? "") ? input : inspect(node.object, condition);
       case "BinaryExpression": {
@@ -67,7 +107,14 @@ function scriptGradesAnswers(source: string): boolean {
       case "UpdateExpression":
         if (node.argument.type === "Identifier" && scoreCounter.test(node.argument.name)) grading = true;
         return 0;
-      case "FunctionDeclaration":
+      case "FunctionDeclaration": {
+        if (summaries.has(node)) return summaries.get(node)!;
+        if (node.id && answerCheck.test(node.id.name)) grading = true;
+        summaries.set(node, 0); // Break recursive references while summarizing this body.
+        const flags = inspect(node.body);
+        summaries.set(node, flags);
+        return flags;
+      }
       case "FunctionExpression":
       case "ArrowFunctionExpression": {
         if (node.id && answerCheck.test(node.id.name)) grading = true;
@@ -84,20 +131,17 @@ function scriptGradesAnswers(source: string): boolean {
           return checkWrite(flags | display);
         }
         // A local helper can receive either the input or the verdict as an argument.
-        return node.callee.type === "Identifier" && values.has(node.callee.name) ? checkWrite(flags) : flags;
+        return node.callee.type === "Identifier" && (values.has(node.callee.name) || declarationOf(node.callee))
+          ? checkWrite(flags) : flags;
       }
       default: {
         let flags = 0;
-        for (const value of Object.values(node)) {
-          for (const child of Array.isArray(value) ? value : [value]) {
-            if (child && typeof child.type === "string") flags |= inspect(child, condition);
-          }
-        }
+        for (const child of scriptChildren(node)) flags |= inspect(child, condition);
         return flags;
       }
     }
   }
-  inspect(parse(source, { ecmaVersion: 2022 }));
+  inspect(program);
   return grading;
 }
 
@@ -110,7 +154,7 @@ export function widgetGradesAnswers(html: string): boolean {
       grading ||= scriptGradesAnswers(node.childNodes.map(read).join(""));
       return "";
     }
-    const text = node.childNodes.map(read).join("");
+    const text = node.childNodes.map(read).join(" ");
     if (node.attrs.some(({ name }) => name === "hidden")) return "";
     const button = node.tagName === "input" && node.attrs.some(({ name, value }) => name === "type" && value === "button");
     const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || (button && name === "value"));

@@ -42923,7 +42923,7 @@ function parseFragment(fragmentContext, html, options) {
 
 // src/widget-grading.ts
 var gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
-var verdictText = /\b(?:correct|incorrect|wrong|right(?!\s+(?:angle|side|triangle|lens))|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
+var verdictText = /\b(?:correct|incorrect|wrong|(?:you['’]re|you are|that['’]s|that is|got it) right|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
 var answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
 var scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
 function widgetMemberName(node) {
@@ -42931,7 +42931,36 @@ function widgetMemberName(node) {
   if (!node.computed && node.property.type === "Identifier") return node.property.name;
   return node.property.type === "Literal" ? String(node.property.value) : void 0;
 }
+function* scriptChildren(node) {
+  for (const value2 of Object.values(node)) {
+    for (const child of Array.isArray(value2) ? value2 : [value2]) {
+      if (child && typeof child.type === "string") yield child;
+    }
+  }
+}
+function indexFunctions(program) {
+  const scopes = /* @__PURE__ */ new Map();
+  function index(node, scope) {
+    if (node.type === "BlockStatement" || node.type === "SwitchStatement") {
+      scope = { declarations: /* @__PURE__ */ new Map(), parent: scope };
+    }
+    if (node.type === "FunctionDeclaration" && node.id) scope.declarations.set(node.id.name, node);
+    if (node.type === "Identifier") scopes.set(node, scope);
+    for (const child of scriptChildren(node)) index(child, scope);
+  }
+  index(program, { declarations: /* @__PURE__ */ new Map() });
+  return (node) => {
+    if (node.type !== "Identifier") return void 0;
+    for (let scope = scopes.get(node); scope; scope = scope.parent) {
+      const declaration = scope.declarations.get(node.name);
+      if (declaration) return declaration;
+    }
+  };
+}
 function scriptGradesAnswers(source) {
+  const program = parse3(source, { ecmaVersion: 2022 });
+  const declarationOf = indexFunctions(program);
+  const summaries = /* @__PURE__ */ new Map();
   let grading = false;
   const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
   const gradedWrite = input | comparison | feedback | display;
@@ -42950,8 +42979,11 @@ function scriptGradesAnswers(source) {
         if (gradingPrompt.test(text8)) return feedback | explicitPrompt;
         return verdictText.test(text8) ? feedback : 0;
       }
-      case "Identifier":
+      case "Identifier": {
+        const declaration = declarationOf(node);
+        if (declaration) return inspect2(declaration);
         return values.get(node.name) ?? (/^(?:guess|answer|response|答案)$/iu.test(node.name) ? input : 0);
+      }
       case "MemberExpression":
         return /^(?:value|valueAsNumber|checked)$/u.test(widgetMemberName(node) ?? "") ? input : inspect2(node.object, condition);
       case "BinaryExpression": {
@@ -42983,7 +43015,14 @@ function scriptGradesAnswers(source) {
       case "UpdateExpression":
         if (node.argument.type === "Identifier" && scoreCounter.test(node.argument.name)) grading = true;
         return 0;
-      case "FunctionDeclaration":
+      case "FunctionDeclaration": {
+        if (summaries.has(node)) return summaries.get(node);
+        if (node.id && answerCheck.test(node.id.name)) grading = true;
+        summaries.set(node, 0);
+        const flags = inspect2(node.body);
+        summaries.set(node, flags);
+        return flags;
+      }
       case "FunctionExpression":
       case "ArrowFunctionExpression": {
         if (node.id && answerCheck.test(node.id.name)) grading = true;
@@ -42998,20 +43037,16 @@ function scriptGradesAnswers(source) {
         if (method && ["append", "prepend", "replaceChildren", "fillText", "strokeText", "setAttribute"].includes(method)) {
           return checkWrite(flags | display);
         }
-        return node.callee.type === "Identifier" && values.has(node.callee.name) ? checkWrite(flags) : flags;
+        return node.callee.type === "Identifier" && (values.has(node.callee.name) || declarationOf(node.callee)) ? checkWrite(flags) : flags;
       }
       default: {
         let flags = 0;
-        for (const value2 of Object.values(node)) {
-          for (const child of Array.isArray(value2) ? value2 : [value2]) {
-            if (child && typeof child.type === "string") flags |= inspect2(child, condition);
-          }
-        }
+        for (const child of scriptChildren(node)) flags |= inspect2(child, condition);
         return flags;
       }
     }
   }
-  inspect2(parse3(source, { ecmaVersion: 2022 }));
+  inspect2(program);
   return grading;
 }
 function widgetGradesAnswers(html) {
@@ -43023,7 +43058,7 @@ function widgetGradesAnswers(html) {
       grading ||= scriptGradesAnswers(node.childNodes.map(read8).join(""));
       return "";
     }
-    const text9 = node.childNodes.map(read8).join("");
+    const text9 = node.childNodes.map(read8).join(" ");
     if (node.attrs.some(({ name }) => name === "hidden")) return "";
     const button = node.tagName === "input" && node.attrs.some(({ name, value: value2 }) => name === "type" && value2 === "button");
     const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || button && name === "value");
@@ -53721,6 +53756,10 @@ function matchLessonPlanCapability(features, offered = LEGACY_CAPABILITY_NAMES) 
   }
   return best.capability;
 }
+var LESSON_PLAN_TIMINGS = ["before_speech", "during_speech", "after_speech"];
+function actionTimingRank(timing) {
+  return LESSON_PLAN_TIMINGS.indexOf(timing ?? "during_speech");
+}
 function lessonResult(value2) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return void 0;
   const { kind, line } = value2;
@@ -53774,7 +53813,6 @@ var FORBIDDEN_PARAMETER_KEYS = /* @__PURE__ */ new Set([
   "board_id",
   "base_revision"
 ]);
-var timings = /* @__PURE__ */ new Set(["before_speech", "during_speech", "after_speech"]);
 var deliveries = /* @__PURE__ */ new Set(["neutral", "patient", "encouraging", "careful", "emphatic"]);
 var boardKinds = /* @__PURE__ */ new Set(["text", "math", "shape", "note", "table", "image", "visual"]);
 var emphasisValues = /* @__PURE__ */ new Set(["focus", "supporting", "warning", "resolved"]);
@@ -53841,7 +53879,7 @@ function positiveIndex(value2, path2) {
 }
 function optionalTiming(value2, path2) {
   if (value2 === void 0) return void 0;
-  if (typeof value2 !== "string" || !timings.has(value2)) fail3("LESSON_PLAN_TIMING", path2, "unsupported timing");
+  if (typeof value2 !== "string" || !LESSON_PLAN_TIMINGS.includes(value2)) fail3("LESSON_PLAN_TIMING", path2, "unsupported timing");
   return value2;
 }
 function validateParameters(value2, path2) {
@@ -54317,6 +54355,7 @@ function resolveLessonPlan(value2, options = {}) {
       const boardItemIds = [];
       const connectionIds = [];
       const groupIds = [];
+      let widgetWriteRank = -1;
       let boardItemIndex = 0;
       let connectionIndex = 0;
       let groupIndex = 0;
@@ -54345,6 +54384,7 @@ function resolveLessonPlan(value2, options = {}) {
               fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
             }
             widget = content;
+            widgetWriteRank = actionTimingRank(action.timing);
           }
           if (action.distinct_visual !== void 0) {
             if (kind !== "visual" || typeof action.distinct_visual !== "boolean") {
@@ -54443,6 +54483,13 @@ function resolveLessonPlan(value2, options = {}) {
           }
           setSandboxWidgetState(widget, "state", action.state, (_, message) => fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
+          if (actionTimingRank(action.timing) < widgetWriteRank) {
+            fail3(
+              "LESSON_PLAN_SANDBOX_WIDGET",
+              `${itemPath}.timing`,
+              "The widget changes state before it is written. Use the same timing as sandbox_widget or a later phase."
+            );
+          }
           if (action.duration_intent !== void 0 && (typeof action.duration_intent !== "string" || !["brief", "normal", "extended"].includes(action.duration_intent))) {
             fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.duration_intent`, "Use brief, normal or extended.");
           }
@@ -80616,10 +80663,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       return reference;
     };
     const normalizedActions = [];
-    const timingOrder = { before_speech: 0, during_speech: 1, after_speech: 2 };
-    const timingName = ["before_speech", "during_speech", "after_speech"];
     const currentReferenceTimings = /* @__PURE__ */ new Map();
-    const actionTimingRank = (value3) => typeof value3 === "string" && value3 in timingOrder ? timingOrder[value3] : 0;
     const referenceTimingRank = (value3) => {
       if (!value3 || typeof value3 !== "object" || Array.isArray(value3)) return 0;
       const reference = value3;
@@ -80630,8 +80674,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     };
     const ensureActionAfterReferences = (action, references) => {
       const requiredRank = Math.max(0, ...references.map(referenceTimingRank));
-      if (actionTimingRank(action.timing) < requiredRank) {
-        action.timing = timingName[requiredRank];
+      const rank = actionTimingRank(action.timing);
+      if (rank >= 0 && rank < requiredRank) {
+        action.timing = LESSON_PLAN_TIMINGS[requiredRank];
       }
     };
     moment.actions.forEach((action) => {
@@ -80640,12 +80685,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
         delete placement.reference;
         if (placement.relation !== "new_region" && latestBoardReference) {
           placement.reference = structuredClone(latestBoardReference);
-          if (latestBoardReference.source === "local_board_item" && latestBoardReference.moment === momentIndex + 1) {
-            const previousAction = normalizedActions.findLast((candidate2) => candidate2.action === "create");
-            const previousRank = previousAction?.timing && previousAction.timing in timingOrder ? timingOrder[previousAction.timing] : 0;
-            const currentRank = action.timing && action.timing in timingOrder ? timingOrder[action.timing] : 0;
-            if (currentRank < previousRank) action.timing = timingName[previousRank];
-          }
+          ensureActionAfterReferences(action, [placement.reference]);
         } else if (placement.relation !== "new_region") {
           placement.relation = "new_region";
         }
@@ -81448,7 +81488,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           missing,
           guidance: recipeGuidance(capability2, offeredCapabilities())
         }
-      }),
+      }, input.sandbox_widgets_enabled === true ? void 0 : (key, value2) => key === "sandbox_widget" || key === "widget_state" ? void 0 : value2),
       response_schema: buildLessonPlanVisualParametersJsonSchema(capability2, isRouteBCapability(capability2) ? routeBRequiredBeyondSchema(capability2, written2).filter((name) => missing.includes(name)) : [])
     });
     const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability2);
@@ -83105,6 +83145,7 @@ export {
   LESSON_PLAN_CAPABILITY_REGISTRY,
   LESSON_PLAN_CARD_LIMIT,
   LESSON_PLAN_MODEL_VISUAL_PARAMETER_NAMES,
+  LESSON_PLAN_TIMINGS,
   LESSON_PLAN_VERSION,
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_PARAMETER_NAMES,
@@ -83138,6 +83179,7 @@ export {
   TRIAL_RETIRES,
   TYPED_QUESTION_PROMPT_MAX,
   WRITTEN_FRACTION,
+  actionTimingRank,
   answerShownInPrompt,
   assembleLessonPlan,
   buildCameraLessonPlanAdmissionBootstrapJsonSchema,

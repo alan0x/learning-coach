@@ -251,7 +251,13 @@ export function matchLessonPlanCapability(
   }
   return best.capability;
 }
-export type LessonPlanTiming = "before_speech" | "during_speech" | "after_speech";
+export const LESSON_PLAN_TIMINGS = ["before_speech", "during_speech", "after_speech"] as const;
+export type LessonPlanTiming = typeof LESSON_PLAN_TIMINGS[number];
+
+// OLL plays actions with no explicit timing during the narration.
+export function actionTimingRank(timing: unknown): number {
+  return LESSON_PLAN_TIMINGS.indexOf((timing ?? "during_speech") as LessonPlanTiming);
+}
 export type LessonPlanDelivery = "neutral" | "patient" | "encouraging" | "careful" | "emphatic";
 export type LessonPlanBoardKind = "text" | "math" | "shape" | "note" | "table" | "image" | "visual" | "sandbox_widget";
 export type LessonPlanReusableKind = "board_item" | "connection" | "group";
@@ -811,7 +817,6 @@ const FORBIDDEN_PARAMETER_KEYS = new Set([
   "lesson_id", "board_id", "base_revision",
 ]);
 
-const timings = new Set<LessonPlanTiming>(["before_speech", "during_speech", "after_speech"]);
 const deliveries = new Set<LessonPlanDelivery>(["neutral", "patient", "encouraging", "careful", "emphatic"]);
 const boardKinds = new Set<LessonPlanBoardKind>(["text", "math", "shape", "note", "table", "image", "visual"]);
 const emphasisValues = new Set<LessonPlanEmphasis>(["focus", "supporting", "warning", "resolved"]);
@@ -902,7 +907,7 @@ function positiveIndex(value: unknown, path: string): number {
 
 function optionalTiming(value: unknown, path: string): LessonPlanTiming | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== "string" || !timings.has(value as LessonPlanTiming)) fail("LESSON_PLAN_TIMING", path, "unsupported timing");
+  if (typeof value !== "string" || !LESSON_PLAN_TIMINGS.includes(value as LessonPlanTiming)) fail("LESSON_PLAN_TIMING", path, "unsupported timing");
   return value as LessonPlanTiming;
 }
 
@@ -1445,6 +1450,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
       const boardItemIds: string[] = [];
       const connectionIds: string[] = [];
       const groupIds: string[] = [];
+      let widgetWriteRank = -1;
       let boardItemIndex = 0;
       let connectionIndex = 0;
       let groupIndex = 0;
@@ -1474,6 +1480,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
               fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
             }
             widget = content as JsonObject;
+            widgetWriteRank = actionTimingRank(action.timing);
           }
           if (action.distinct_visual !== undefined) {
             if (kind !== "visual" || typeof action.distinct_visual !== "boolean") {
@@ -1576,6 +1583,11 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           }
           setSandboxWidgetState(widget, "state", action.state, (_, message) => fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
+          // Check before OLL replaces the authored action path with a compiled widget alias.
+          if (actionTimingRank(action.timing) < widgetWriteRank) {
+            fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.timing`,
+              "The widget changes state before it is written. Use the same timing as sandbox_widget or a later phase.");
+          }
           if (action.duration_intent !== undefined && (typeof action.duration_intent !== "string" || !["brief", "normal", "extended"].includes(action.duration_intent))) {
             fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.duration_intent`, "Use brief, normal or extended.");
           }

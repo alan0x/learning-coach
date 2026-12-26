@@ -19,6 +19,8 @@ import {
   ALL_VISUAL_FEATURES,
   LESSON_PLAN_VISUAL_FEATURES,
   LESSON_PLAN_VERSION,
+  LESSON_PLAN_TIMINGS,
+  actionTimingRank,
   LESSON_RESULT_MAX,
   lessonResult,
   LessonPlanError,
@@ -3369,14 +3371,7 @@ function lowerModelSectionDraft(
       return reference;
     };
     const normalizedActions: Record<string, unknown>[] = [];
-    const timingOrder = { before_speech: 0, during_speech: 1, after_speech: 2 } as const;
-    const timingName = ["before_speech", "during_speech", "after_speech"] as const;
     const currentReferenceTimings = new Map<string, number>();
-    const actionTimingRank = (value: unknown): number => (
-      typeof value === "string" && value in timingOrder
-        ? timingOrder[value as keyof typeof timingOrder]
-        : 0
-    );
     const referenceTimingRank = (value: unknown): number => {
       if (!value || typeof value !== "object" || Array.isArray(value)) return 0;
       const reference = value as Record<string, unknown>;
@@ -3391,8 +3386,9 @@ function lowerModelSectionDraft(
       references: unknown[],
     ): void => {
       const requiredRank = Math.max(0, ...references.map(referenceTimingRank));
-      if (actionTimingRank(action.timing) < requiredRank) {
-        action.timing = timingName[requiredRank];
+      const rank = actionTimingRank(action.timing);
+      if (rank >= 0 && rank < requiredRank) {
+        action.timing = LESSON_PLAN_TIMINGS[requiredRank];
       }
     };
     moment.actions.forEach((action) => {
@@ -3403,17 +3399,7 @@ function lowerModelSectionDraft(
         delete placement.reference;
         if (placement.relation !== "new_region" && latestBoardReference) {
           placement.reference = structuredClone(latestBoardReference);
-          if (latestBoardReference.source === "local_board_item"
-            && latestBoardReference.moment === momentIndex + 1) {
-            const previousAction = normalizedActions.findLast((candidate) => candidate.action === "create");
-            const previousRank = previousAction?.timing && previousAction.timing in timingOrder
-              ? timingOrder[previousAction.timing as keyof typeof timingOrder]
-              : 0;
-            const currentRank = action.timing && action.timing in timingOrder
-              ? timingOrder[action.timing as keyof typeof timingOrder]
-              : 0;
-            if (currentRank < previousRank) action.timing = timingName[previousRank];
-          }
+          ensureActionAfterReferences(action, [placement.reference]);
         } else if (placement.relation !== "new_region") {
           placement.relation = "new_region";
         }
@@ -4551,7 +4537,8 @@ export async function generateLessonPlanWithModel(
         visual: { ...(position !== undefined ? { course_visual: position } : {}), ...(moment !== undefined ? { moment, narration: narration[moment - 1] } : {}),
           written: { parameters: written, ...(content.numbers !== undefined ? { numbers: content.numbers } : {}) }, missing,
           guidance: recipeGuidance(capability, offeredCapabilities()) },
-      }),
+      }, input.sandbox_widgets_enabled === true ? undefined
+        : (key, value) => key === "sandbox_widget" || key === "widget_state" ? undefined : value),
       response_schema: buildLessonPlanVisualParametersJsonSchema(capability, isRouteBCapability(capability) ? routeBRequiredBeyondSchema(capability, written).filter((name) => missing.includes(name)) : []),
     });
     const parsed = coerceLessonPlanVisualParametersModelNumbers(pruneModelNulls(parseModelJson(raw, "lessonPlanVisualParameters")), capability as LessonPlanCapability) as Record<string, unknown> | undefined;
