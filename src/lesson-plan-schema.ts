@@ -442,6 +442,49 @@ function modelAction(
 interface MathSurface { continues: boolean; marks: boolean }
 const NO_MATH_SURFACE: MathSurface = { continues: false, marks: false };
 
+/** Section-local exploration only. The player drives progress and Coach owns the alias. */
+function widgetFields() {
+  const timing = { enum: timingNames };
+  return {
+    sandbox_widget: object({
+      timing,
+      content: object({
+        title: string(), html: string(),
+        states: { type: "array", items: object({ name: string(), shows: string() }, ["name", "shows"]) },
+        state: string(), progress: { type: "number" },
+      }, ["title", "html", "states", "state"]),
+    }, ["content"]),
+    widget_state: object({
+      timing, state: string(), duration_intent: { enum: ["brief", "normal", "extended"] },
+    }, ["state"]),
+  };
+}
+
+function momentFields(schema: LessonPlanJsonSchema): Record<string, unknown> {
+  const properties = schema.properties as Record<string, LessonPlanJsonSchema>;
+  const course = properties.course?.properties as Record<string, LessonPlanJsonSchema> | undefined;
+  const section = course?.first_section ?? properties.first_section ?? schema;
+  const moments = (section.properties as Record<string, LessonPlanJsonSchema>).moments;
+  return (moments.items as LessonPlanJsonSchema).properties as Record<string, unknown>;
+}
+
+export function widgetOffered(schema: LessonPlanJsonSchema): boolean {
+  return Object.hasOwn(momentFields(schema), "sandbox_widget");
+}
+
+// Give native features priority. Never relax a native field to fit a widget.
+function offerWidget(schema: LessonPlanJsonSchema, enabled: boolean): LessonPlanJsonSchema {
+  if (!enabled) return schema;
+  const candidate = structuredClone(schema);
+  Object.assign(momentFields(candidate), widgetFields());
+  const compatible = vertexCompatible(candidate);
+  return inlinedSchemaBytes(compatible) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
+}
+
+export function coerceWidgetCreate(value: unknown, path: string): unknown {
+  return coerceModelNumbers(value, widgetFields().sandbox_widget, path);
+}
+
 /** A moment's marks and links on math lines named by handle (`MATH_LINE_HANDLES`, or "last"). */
 function mathMarkCollections(): Record<string, LessonPlanJsonSchema> {
   const target = { line: { enum: ["last", ...MATH_LINE_HANDLES] }, text: { type: "string" }, nth: integer(1, 9) };
@@ -893,23 +936,23 @@ function firstRequestContinues(build: (surface: MathSurface, extras: FirstReques
  * broad provider schema. After the response arrives, the program validates
  * the outline first and narrows the section against that accepted outline.
  */
-export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     return withinProviderBudget(vertexCompatible(object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"])));
-  });
+  }), sandboxWidgets);
 }
 
-export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
@@ -920,14 +963,14 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
       learner_response: string(480),
       course,
     }, ["disposition", "learner_response", "course"])));
-  });
+  }), sandboxWidgets);
 }
 
-export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
@@ -943,7 +986,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
       }, ["readability", "observed_content", "uncertainties"]),
       course,
     }, ["disposition", "learner_response", "image_observation", "course"])));
-  });
+  }), sandboxWidgets);
 }
 
 /**
@@ -1233,6 +1276,7 @@ export function buildLessonPlanSectionDraftJsonSchema(
   taskNumberIndexes?: number[],
   /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
   cardPositions?: number[],
+  sandboxWidgets = false,
 ): LessonPlanJsonSchema {
   // A dragged point's slider is a lesson number by name, n1 to nN: what the lowering takes (lowerPoints), whichever
   // section moves it.
@@ -1251,7 +1295,8 @@ export function buildLessonPlanSectionDraftJsonSchema(
   // schema stays within the budget, the point choice first (a correctness input; marks are optional): point choice
   // with them, point choice alone, them alone, plain.
   const on = build({ continues: true, marks: sectionIndex >= 2 }), off = build(NO_MATH_SURFACE);
-  return [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
+  const schema = [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
+  return offerWidget(schema, sandboxWidgets);
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(

@@ -2,14 +2,18 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
+import assert from "node:assert/strict";
+import Ajv from "ajv";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-if (!process.env.VERTEX_SA_JSON) throw new Error("VERTEX_SA_JSON is required for this live contract check");
+// The default contract is offline, even on a machine with provider credentials.
+// The historical provider experiments below require an explicit --live.
+const live = process.argv.includes("--live");
+if (live && !process.env.VERTEX_SA_JSON) throw new Error("VERTEX_SA_JSON is required for the live probe");
 
 const entry = `
-  import { createVertexClient, probeVertexSchema } from ${JSON.stringify(resolve(root, "src/main.ts"))};
-  import { buildCameraLessonPlanAdmissionBootstrapJsonSchema, buildLessonPlanAdmissionBootstrapJsonSchema, buildLessonPlanAdmissionOutlineJsonSchema, buildLessonPlanBootstrapJsonSchema, buildLessonPlanOutlineJsonSchema, buildLessonPlanSectionDraftJsonSchema } from ${JSON.stringify(resolve(root, "src/lesson-plan-schema.ts"))};
-  export { createVertexClient, probeVertexSchema, buildCameraLessonPlanAdmissionBootstrapJsonSchema, buildLessonPlanAdmissionBootstrapJsonSchema, buildLessonPlanAdmissionOutlineJsonSchema, buildLessonPlanBootstrapJsonSchema, buildLessonPlanOutlineJsonSchema, buildLessonPlanSectionDraftJsonSchema };
+  export * from "./src/lesson-plan-schema.ts";
+  ${live ? 'export { createVertexClient, probeVertexSchema } from "./src/main.ts";' : ""}
 `;
 const bundle = await build({
   stdin: { contents: entry, resolveDir: root, sourcefile: "lesson-plan-schema-contract-entry.ts" },
@@ -183,6 +187,56 @@ const reusableBoardSection = api.buildLessonPlanSectionDraftJsonSchema({
     { purpose: "总结", allowed_capabilities: [], reusable_items: [] },
   ],
 }, 2);
+function checkOffline(name, schema) {
+  const keywords = new Set(["properties", "required", "additionalProperties", "type", "items", "enum",
+    "anyOf", "description", "minimum", "maximum", "nullable", "$defs", "$ref"]);
+  const visit = (node, depth) => {
+    assert.ok(depth <= 15, `${name}: excessive nesting or recursive reference`);
+    for (const key of Object.keys(node)) assert.ok(keywords.has(key), `${name}: unexpected keyword ${key}`);
+    if (node.$ref) {
+      assert.match(node.$ref, /^#\/\$defs\/[^/]+$/u);
+      return visit(schema.$defs[node.$ref.split("/").at(-1)], depth + 1);
+    }
+    if (node.type === "object") {
+      if (node.additionalProperties !== undefined) assert.equal(node.additionalProperties, false, name);
+      for (const key of node.required ?? []) assert.ok(Object.hasOwn(node.properties, key), `${name}: unknown required field ${key}`);
+      for (const field of Object.values(node.properties)) visit(field, depth + 1);
+    }
+    if (node.type === "array") visit(node.items, depth + 1);
+    for (const branch of node.anyOf ?? []) visit(branch, depth + 1);
+  };
+  visit(schema, 1);
+  new Ajv({ strict: false }).compile(schema);
+  const bytes = api.inlinedSchemaBytes(schema);
+  assert.ok(bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${name}: ${bytes} inlined bytes`);
+  console.log(`OK ${name} (${bytes} inlined bytes)`);
+}
+
+if (!live) {
+  const picked = ["unit_circle_projection"];
+  const cases = [
+    ["outline", api.buildLessonPlanOutlineJsonSchema(3, [], picked)],
+    ["admission-outline", api.buildLessonPlanAdmissionOutlineJsonSchema(3, [], picked)],
+    ["unit-circle-section", unitCircleSection], ["solid-section", cubeSection],
+    ["reusable-board-section", reusableBoardSection],
+  ];
+  for (const widgets of [false, true]) {
+    const suffix = widgets ? "-widget" : "";
+    for (const [name, schema] of [
+      ["bootstrap", api.buildLessonPlanBootstrapJsonSchema(3, [], widgets)],
+      ["admission", api.buildLessonPlanAdmissionBootstrapJsonSchema(3, picked, widgets)],
+      ["camera", api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(3, picked, widgets)],
+      ["section", api.buildLessonPlanSectionDraftJsonSchema(unitCircleSectionOutline, 1, undefined, undefined, undefined, widgets)],
+    ]) {
+      assert.equal(JSON.stringify(schema).includes('"sandbox_widget":'), widgets, name);
+      cases.push([name + suffix, schema]);
+    }
+  }
+  for (const [name, schema] of cases) checkOffline(name, schema);
+  console.log(`Offline Vertex schema contract passed (${cases.length} schemas)`);
+  process.exit(0);
+}
+
 const sectionNoActivities = clone(unitCircleSection);
 delete sectionNoActivities.properties.card_activities;
 delete sectionNoActivities.properties.number_activities;

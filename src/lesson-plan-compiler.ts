@@ -449,6 +449,7 @@ function compilePlainContent(
   // spacing-only array column separators, else written as plain text, recorded (`settleBoardMath`, `settleInlineMath`).
   const inline = (value: string, at: string) => { const settled = settleInlineMath(value, at); settled.adjustments.forEach(adjust); return settled.value; };
   const cell = (value: string | number, at: string) => (typeof value === "string" ? inline(value, at) : value);
+  if (kind === "sandbox_widget") return structuredClone(content) as Record<string, unknown>;
   if (kind === "text" || kind === "shape") return { text: inline((content as { text: string }).text, `${path}.text`) };
   if (kind === "math") {
     const settled = settleBoardMath((content as { latex: string }).latex, `${path}.latex`);
@@ -803,6 +804,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     const sectionIndex = sectionOffset + 1;
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     const beats: AuthoringLesson["steps"][number]["beats"] = [];
+    let widgetAlias: string | undefined;
     section.moments.forEach((moment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${sectionPath}.moments[${momentOffset}]`;
@@ -1006,8 +1008,16 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               place: placement,
               ...actionWhen(item.timing),
             });
+            if (item.kind === "sandbox_widget") widgetAlias = alias;
             wholeTargets.set(alias, alias);
           }
+        } else if (item.action === "widget_state") {
+          if (!widgetAlias) fail("LESSON_PLAN_SANDBOX_WIDGET", actionPath, "Write sandbox_widget before widget_state.");
+          actions.push({
+            do: "set", target: `${widgetAlias}.state`, value: item.state,
+            ...(item.duration_intent ? { duration_intent: item.duration_intent } : {}),
+            ...actionWhen(item.timing),
+          });
         } else if (item.action === "revise") {
           const target = reference(`${actionPath}.reference`);
           if (item.kind === "visual" || (item.content as LessonPlanVisualContent).capability) {

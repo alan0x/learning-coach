@@ -1,4 +1,8 @@
-import { compileMathExpression, isSimplestFraction, parseNumericAnswer } from "octos-lesson-language";
+import {
+  compileMathExpression, isSimplestFraction, parseNumericAnswer,
+  validateSandboxWidgetContent, setSandboxWidgetState, type SandboxWidgetContent, type JsonObject,
+} from "octos-lesson-language";
+import { checkSandboxWidget } from "octos-lesson-language/core/sandbox-widget-check";
 
 import { PLUGIN_RECIPE_REGISTRY } from "./plugins/index.js";
 import { RECIPE_HOOKS, type RecipeValidationContext } from "./plugins/hooks.js";
@@ -248,7 +252,7 @@ export function matchLessonPlanCapability(
 }
 export type LessonPlanTiming = "before_speech" | "during_speech" | "after_speech";
 export type LessonPlanDelivery = "neutral" | "patient" | "encouraging" | "careful" | "emphatic";
-export type LessonPlanBoardKind = "text" | "math" | "shape" | "note" | "table" | "image" | "visual";
+export type LessonPlanBoardKind = "text" | "math" | "shape" | "note" | "table" | "image" | "visual" | "sandbox_widget";
 export type LessonPlanReusableKind = "board_item" | "connection" | "group";
 export type LessonPlanEmphasis = "focus" | "supporting" | "warning" | "resolved";
 export type LessonPlanTeacherExpression = "neutral" | "encouraging" | "careful" | "celebrating";
@@ -319,7 +323,10 @@ export interface LessonPlanVisualContent {
   numbers?: number[];
 }
 
+export type LessonPlanWidgetContent = Omit<SandboxWidgetContent, "progress"> & { progress?: number };
+
 export type LessonPlanBoardContent =
+  | LessonPlanWidgetContent
   | { text: string }
   | { latex: string }
   | { title: string; items: string[] }
@@ -458,6 +465,14 @@ export interface LessonPlanSetAction {
   timing?: LessonPlanTiming;
 }
 
+/** The section's widget has one address. It never occupies a scored component slot. */
+export interface LessonPlanWidgetStateAction {
+  action: "widget_state";
+  state: string;
+  timing?: LessonPlanTiming;
+  duration_intent?: LessonPlanAnimateAction["duration_intent"];
+}
+
 export interface LessonPlanPointAtAction {
   action: "point_at";
   reference: LessonPlanReference;
@@ -482,6 +497,7 @@ export type LessonPlanAction =
   | LessonPlanAnimateAction
   | LessonPlanCardMoveAction
   | LessonPlanCardAddAction
+  | LessonPlanWidgetStateAction
   | LessonPlanSetAction;
 
 export interface LessonPlanMoment {
@@ -1076,9 +1092,35 @@ function validatePlacement(value: unknown, path: string): LessonPlanPlacement {
   return placement as unknown as LessonPlanPlacement;
 }
 
+// OLL validates the envelope (including UTF-8 size) before its separate, non-executing
+// page checker parses markup, CSS and script. Keep diagnostics small enough for a retry.
+function validateWidget(content: JsonObject, path: string): void {
+  const reject = (at: string, message: string): never => fail("LESSON_PLAN_SANDBOX_WIDGET", at, message);
+  validateSandboxWidgetContent(content, path, reject);
+  const page = content as unknown as LessonPlanWidgetContent;
+  const problems = checkSandboxWidget(page);
+  if (problems.length) {
+    const details = problems.slice(0, 3).map(({ rule, line, message }) =>
+      `${rule}${line ? " line " + line : ""}: ${message.slice(0, 180)}`);
+    reject(`${path}.html`, `Fix sandbox_widget or replace it with board notes. ${details.join(" / ")}`);
+  }
+  // OLL forbids task references and answer messages. Also flag common attempts to
+  // check answers entirely inside the page, which produce no message at all.
+  const grading = [
+    /\b(?:check|grade|submit|verify|validate|correct|expected)[ _-]?answers?\b/iu,
+    /\b(?:isCorrect|answerKey|quizScore|gradeQuiz)\b|\b(?:score|correct)\s*(?:\+\+|\+=)|\banswer(?:\.value)?\s*===?/iu,
+    /["'`](?:in)?correct[!.]?["'`]|检查答案|提交答案|答对了|答错了|判分/iu,
+  ];
+  if (grading.some((pattern) => pattern.test(page.html))) {
+    reject(`${path}.html`, "Remove grading and answer checks. Use the widget only for exploration and ask a separate question.");
+  }
+}
+
 function validateBoardContent(kind: LessonPlanBoardKind, value: unknown, path: string, numberCount: number, resourceCount: number): LessonPlanBoardContent {
   const content = record(value, path);
-  if (kind === "text" || kind === "shape") {
+  if (kind === "sandbox_widget") {
+    validateWidget(content as JsonObject, path);
+  } else if (kind === "text" || kind === "shape") {
     allowedKeys(content, ["text"], path);
     nonEmptyString(content.text, `${path}.text`);
   } else if (kind === "math") {
@@ -1357,6 +1399,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
     const rawMoments = array(section.moments, `${path}.moments`);
     if (rawMoments.length < 1 || rawMoments.length > 12) fail("LESSON_PLAN_MOMENTS", `${path}.moments`, "expected 1 to 12 moments");
     const resolvedMoments: ResolvedLessonPlan["sections"][number]["moments"] = [];
+    let widget: JsonObject | undefined;
     rawMoments.forEach((rawMoment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${path}.moments[${momentOffset}]`;
@@ -1413,13 +1456,17 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           if (action.continues !== undefined && (action.kind !== "math" || typeof action.continues !== "boolean")) {
             fail("LESSON_PLAN_MATH_ANNOTATION", `${itemPath}.continues`, "continues is a boolean on a math create");
           }
-          if (typeof action.kind !== "string" || !boardKinds.has(action.kind as LessonPlanBoardKind)) fail("LESSON_PLAN_BOARD_KIND", `${itemPath}.kind`, "unsupported board item kind");
+          if (action.kind !== "sandbox_widget" && (typeof action.kind !== "string" || !boardKinds.has(action.kind as LessonPlanBoardKind))) fail("LESSON_PLAN_BOARD_KIND", `${itemPath}.kind`, "unsupported board item kind");
           const kind = action.kind as LessonPlanBoardKind;
           nonEmptyString(action.role, `${itemPath}.role`, 80);
           optionalTiming(action.timing, `${itemPath}.timing`);
           const placement = validatePlacement(action.placement, `${itemPath}.placement`);
           if (placement.reference) resolveReference(placement.reference, `${itemPath}.placement.reference`, sectionIndex, momentIndex);
           const content = validateBoardContent(kind, action.content, `${itemPath}.content`, rawNumbers.length, imageResources.length);
+          if (kind === "sandbox_widget") {
+            if (widget || action.reusable_item !== undefined) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write one section-local widget without a reusable slot. Change it with widget_state.");
+            widget = content as JsonObject;
+          }
           if (action.distinct_visual !== undefined) {
             if (kind !== "visual" || typeof action.distinct_visual !== "boolean") {
               fail("LESSON_PLAN_COURSE_VISUAL", `${itemPath}.distinct_visual`, "distinct_visual is only valid on visual creates");
@@ -1441,6 +1488,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         } else if (actionKind === "revise") {
           allowedKeys(action, ["action", "reference", "kind", "content", "reason", "timing"], itemPath);
           const target = resolveReference(action.reference, `${itemPath}.reference`, sectionIndex, momentIndex);
+          if (target.boardKind === "sandbox_widget") fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "A widget cannot be revised. Use widget_state.");
           if (typeof action.kind !== "string" || !boardKinds.has(action.kind as LessonPlanBoardKind)) fail("LESSON_PLAN_BOARD_KIND", `${itemPath}.kind`, "unsupported revision board kind");
           const revisionKind = action.kind as LessonPlanBoardKind;
           if (target.kind !== "board_item" || !target.boardKind) fail("LESSON_PLAN_ACTION_TARGET", `${itemPath}.reference`, "revise requires a board item created by this lesson; host board references are read-only");
@@ -1512,6 +1560,14 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           // the compiler's to leave out, recorded, as it leaves out a move on a card drawn later.
           if (!action.parts || typeof action.parts !== "object" || Array.isArray(action.parts)) fail("LESSON_PLAN_ACTION", `${itemPath}.parts`, "the parts the moment adds to the card");
           optionalTiming(action.timing, `${itemPath}.timing`);
+        } else if (actionKind === "widget_state") {
+          allowedKeys(action, ["action", "state", "timing", "duration_intent"], itemPath);
+          if (!widget) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this section before widget_state.");
+          setSandboxWidgetState(widget, "state", action.state, (_, message) => fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
+          optionalTiming(action.timing, `${itemPath}.timing`);
+          if (action.duration_intent !== undefined && (typeof action.duration_intent !== "string" || !["brief", "normal", "extended"].includes(action.duration_intent))) {
+            fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.duration_intent`, "Use brief, normal or extended.");
+          }
         } else if (actionKind === "set") {
           allowedKeys(action, ["action", "card", "parameter", "number", "on", "choice", "number_text", "timing"], itemPath);
           validateCardSlot(action.card, `${itemPath}.card`, sectionIndex);
@@ -1642,6 +1698,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           "hints", "hint_after_attempts", "success_message",
         ], activityPath);
         const target = resolveReference(activity.reference, `${activityPath}.reference`, sectionIndex, rawMoments.length);
+        if (target.boardKind === "sandbox_widget") fail("LESSON_PLAN_SANDBOX_WIDGET", `${activityPath}.reference`, "No grading on a widget. Attach the question to a formula or note instead.");
         if (target.kind !== "board_item") fail("LESSON_PLAN_ACTIVITY", `${activityPath}.reference`, "a typed question must sit by a board card");
         validateNumericAnswerActivity(activity, activityPath);
       } else {
