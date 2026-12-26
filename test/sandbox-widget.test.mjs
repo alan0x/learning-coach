@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { callStructuredModel } from "../main";
 import Ajv from "ajv";
 import {
   deriveExecutionRequirements, normalizeAuthoringLesson, reduceCanonicalEvents,
@@ -9,9 +11,10 @@ import { checkSandboxWidget } from "octos-lesson-language/core/sandbox-widget-ch
 import { HeadlessLessonPlayer } from "octos-lesson-language/player";
 import {
   buildLessonPlanAdmissionBootstrapJsonSchema, compileAndValidateLessonPlan, generateLessonPlanWithModel,
-  inlinedSchemaBytes, lessonPlanFirstRequestSchema, PROVIDER_SCHEMA_BUDGET_BYTES,
+  inlinedSchemaBytes, lessonPlanFirstRequestSchema, PROVIDER_SCHEMA_BUDGET_BYTES, validateLessonPlan,
 } from "../lesson-plan.js";
 
+const enabled = { sandbox_widgets_enabled: true };
 const host = { lessonId: "explore", boardId: "board", baseRevision: 0, regionIntent: "new_topic" };
 const page = (body, script) => `<style>svg{display:block;width:100%;height:70%}</style>
 ${body}
@@ -142,7 +145,7 @@ test("projectile motion accepts initial progress and an ungraded reflection", ()
   const draft = plan({ ...motion, progress: 0.25 });
   draft.sections[0].student_activities = [{ kind: "reflection", prompt: "Where is the ball highest?",
     reference: { source: "local_board_item", moment: 1, item: 1 } }];
-  const { lesson } = compileAndValidateLessonPlan(draft);
+  const { lesson } = compileAndValidateLessonPlan(draft, enabled);
   assert.equal(lesson.steps[0].beats[0].actions[0].content.progress, 0.25);
   assert.equal(lesson.steps[0].beats[1].actions.find((a) => a.do === "set").when, "after_speech");
   assert.equal(lesson.lesson.reflections.length, 1);
@@ -166,7 +169,7 @@ test("page checks reject unsafe or unbounded source without running scripts", ()
     ["<div></div>".repeat(513) + area.html, /work/],
     [script("function checkAnswer(x){return x===4;}"), /grading/],
   ]) {
-    assert.throws(() => compileAndValidateLessonPlan(plan({ ...area, html })), (failure) => {
+    assert.throws(() => compileAndValidateLessonPlan(plan({ ...area, html }), enabled), (failure) => {
       assert.equal(failure.code, "LESSON_PLAN_SANDBOX_WIDGET", failure.message);
       assert.match(failure.path, /html$/);
       assert.match(failure.message, error);
@@ -197,7 +200,7 @@ test("invalid state, bindings, phase order, revisions and grading are refused", 
     const draft = plan();
     const s = draft.sections[0];
     change(s.moments[0].actions[0].content, s);
-    assert.throws(() => compileAndValidateLessonPlan(draft), error);
+    assert.throws(() => compileAndValidateLessonPlan(draft, enabled), error);
   }
 });
 
@@ -209,9 +212,7 @@ test("a rejected page is repaired in its section before any prefix is published"
   const result = await generateLessonPlanWithModel(async (request) => {
     requests.push(request);
     if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(invalid) });
-    const repaired = section(area);
-    repaired.reusable_board_creates = { item_1: { moment: 1, content: { title: area.title, items: [area.states[0].shows] } } };
-    return JSON.stringify(repaired);
+    return JSON.stringify(repairSection(area));
   }, input, { on_playable_prefix: ({ compiled }) => prefixes.push(compiled.lesson) });
   assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "section"]);
   const repair = requests[1];
@@ -248,17 +249,54 @@ test("the host flag gates widgets independently of native offers, including admi
   assert.deepEqual(enabled, base, "an already full request keeps the native schema");
 });
 
-test("without host support a model cannot add an unsolicited widget", async () => {
-  const requests = [];
-  const first_section = section(area);
-  first_section.moments[0].note_creates = [{ content: { title: area.title, items: [area.states[0].shows] } }];
-  await assert.rejects(generateLessonPlanWithModel(async (request) => {
-    requests.push(request);
-    return JSON.stringify(request.part === "bootstrap" ? { outline, first_section } : {
-      moments: section(area).moments, reusable_board_creates: { item_1: { moment: 1, ...first_section.moments[0].note_creates[0] } },
+function repairSection(content) {
+  const draft = section(content);
+  draft.reusable_board_creates = { item_1: { moment: 1, content: { title: area.title, items: [area.states[0].shows] } } };
+  return draft;
+}
+
+test("direct validation and compilation require explicit host opt-in for both widget actions", () => {
+  for (const validate of [validateLessonPlan, compileAndValidateLessonPlan]) {
+    for (const options of [undefined, { sandbox_widgets_enabled: false }, { sandbox_widgets_enabled: 1 }]) {
+      const draft = plan();
+      assert.throws(() => validate(draft, options), /host opt-in/);
+      draft.sections[0].moments.shift();
+      assert.throws(() => validate(draft, options), /host opt-in/);
+      assert.throws(() => validate(draft, enabled), /before widget_state/);
+    }
+    assert.doesNotThrow(() => validate(plan(), enabled));
+  }
+});
+
+test("disabled widget attempts never leak field names to retries or reach a playable prefix", async () => {
+  const base = { ...input };
+  delete base.sandbox_widgets_enabled;
+  for (const flags of [{}, { sandbox_widgets_enabled: false }]) {
+    const requests = [], prefixes = [];
+    const generated = await generateLessonPlanWithModel(async (request) => {
+      requests.push(request);
+      if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(area) });
+      const retry = repairSection(area);
+      delete retry.moments[0].sandbox_widget;
+      if (requests.length > 2) delete retry.moments[1].widget_state;
+      return JSON.stringify(retry);
+    }, { ...base, ...flags }, {
+      compile: enabled, on_playable_prefix: ({ compiled }) => prefixes.push(compiled.lesson),
     });
-  }, { ...input, sandbox_widgets_enabled: false }, { max_attempts_per_part: 1 }), /sandbox_widget.*unknown field/);
-  for (const request of requests) assert.doesNotMatch(request.system_prompt, /sandbox_widget/);
+    assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "section", "section"]);
+    for (const [index, request] of requests.entries()) {
+      for (const text of [request.system_prompt, request.prompt, JSON.stringify(request.response_schema)]) {
+        assert.doesNotMatch(text, /sandbox_widget|widget_state/i);
+      }
+      if (index > 0) {
+        const error = JSON.parse(JSON.parse(request.prompt).previous_validation_error);
+        assert.equal(error.path, `$lessonPlanModelSection.moments[${index - 1}]`);
+        assert.match(error.message, /Unsupported field/);
+      }
+    }
+    assert.equal(prefixes.length, 1);
+    assert.doesNotMatch(JSON.stringify([prefixes, generated.lesson]), /sandbox_widget|widget_state/);
+  }
 });
 
 test("later sections get their own widget and never receive an earlier page's source", async () => {
@@ -280,4 +318,199 @@ test("later sections get their own widget and never receive an earlier page's so
   const events = normalizeAuthoringLesson(result.lesson, host);
   const nodes = Object.values(reduceCanonicalEvents(events).nodes).filter((node) => node.kind === "sandbox_widget");
   assert.deepEqual(nodes.map((node) => node.content.state), ["slide", "flight"]);
+});
+
+const quiz = (write) => ({
+  ...area,
+  html: page('<label>What is 2+2?<input id="guess" type="number"></label><button id="check">Check</button><output id="result"></output>',
+    `function draw(state) { if (state === "slide") document.getElementById("result").textContent = ""; }
+    document.getElementById("check").addEventListener("click", () => {
+      const guess = Number(document.getElementById("guess").value);
+      const result = document.getElementById("result");
+      ${write}
+    });`),
+});
+const selfGraded = quiz('result.textContent = guess === 4 ? "Correct! Well done" : "Wrong! Try again";');
+
+test("parsed feedback writes and visible grading controls are rejected independently of OLL", () => {
+  for (const content of [
+    selfGraded,
+    quiz('function show(message) { result.textContent = message; } show(guess === 4 ? "Right!" : "Try again");'),
+    quiz('let score = 0; if (guess === 4) score += 1; result.textContent = String(score);'),
+    quiz('result.textContent = "Check your answer";'),
+    quiz('if (guess === 4) result.textContent = "Right!"; else result.textContent = "Incorrect";'),
+    quiz('const ok = guess === 4; const message = ok ? "答对了" : "答错了"; result.textContent = message;'),
+    quiz('result.textContent = guess !== 4 ? "错误" : "正确";'),
+    quiz('result.textContent = "得分 " + (guess === 4 ? 1 : 0);'),
+    quiz('result.textContent = "分数 " + (guess === 4 ? 1 : 0);'),
+    quiz('result.textContent = guess === 4 ? "Score 1" : "Try again";'),
+    ...['<button>Check <span>answers</span></button>', '<input type="button" value="提交答案">']
+      .map((label) => ({ ...area, html: label + area.html })),
+  ]) {
+    assert.deepEqual(checkSandboxWidget(content), []);
+    assert.throws(() => validateLessonPlan(plan(content), enabled), /Remove grading/);
+  }
+});
+
+test("comments, inert identifiers and ordinary controls are safe for exploration", () => {
+  const lens = {
+    ...area,
+    html: page(`<!-- do not check answers --><label>Lens correction<input id="correct" type="range"></label>
+      <button>Reset</button><button>Check wave</button><button>Step 2</button><output id="out"></output>`,
+      `// checkAnswer and "Incorrect!" are just a comment
+      const lens = document.getElementById("correct");
+      function draw(state) { lens.value = state === "slide" ? "80" : "20"; }
+      lens.addEventListener("input", () => {
+        document.getElementById("out").textContent = Number(lens.value) > 50 ? "Near" : "Far";
+      });`),
+  };
+  verifyLesson(compileAndValidateLessonPlan(plan(lens), enabled).lesson, lens);
+});
+
+test("a self-grading bootstrap and its first repair are refused before playback", async () => {
+  const requests = [], prefixes = [];
+  const result = await generateLessonPlanWithModel(async (request) => {
+    requests.push(request);
+    if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(selfGraded) });
+    return JSON.stringify(repairSection(requests.length === 2 ? selfGraded : area));
+  }, input, {
+    compile: { sandbox_widgets_enabled: false },
+    on_playable_prefix: ({ compiled }) => prefixes.push(compiled.lesson),
+  });
+  assert.deepEqual(requests.map((r) => r.part), ["bootstrap", "section", "section"]);
+  for (const request of requests.slice(1)) {
+    const error = JSON.parse(JSON.parse(request.prompt).previous_validation_error);
+    assert.match(error.path, /moments\[0\]\.sandbox_widget\.content\.html$/);
+    assert.match(error.message, /Remove grading/);
+  }
+  assert.equal(prefixes.length, 1);
+  for (const lesson of [...prefixes, result.lesson]) verifyLesson(lesson, area);
+});
+
+test("repair diagnostics name authored fields and bound oversized state values", async () => {
+  const bad = structuredClone(area);
+  bad.states[0].name = "1bad";
+  const errors = [];
+  const generated = await generateLessonPlanWithModel(async (request) => {
+    if (request.part === "bootstrap") return JSON.stringify({ outline, first_section: section(bad) });
+    const feedback = JSON.parse(request.prompt).previous_validation_error;
+    assert.ok(feedback.length < 500);
+    assert.doesNotMatch(feedback, /x{121}|\.actions\[|content\//);
+    errors.push(JSON.parse(feedback));
+    const draft = repairSection(area);
+    if (errors.length === 1) draft.moments[1].widget_state.state = "x".repeat(24_000);
+    return JSON.stringify(draft);
+  }, input);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0].path, /moments\[0\]\.sandbox_widget\.content\.states\[0\]\.name$/);
+  assert.match(errors[1].path, /moments\[1\]\.widget_state\.state$/);
+  verifyLesson(generated.lesson, area);
+});
+
+test("three retained frames leave the fourth section native cards, including on retry", async () => {
+  const course = { ...outline, request_coverage: [{ treatment: "teach", sections: [1, 2, 3, 4] }],
+    sections: [area.title, motion.title, "Compare trajectories", "Summarize the observations"].map((purpose) => ({ purpose })) };
+  const requests = [], counts = [];
+  const widgets = (lesson) => lesson.steps.flatMap((s) => s.beats).flatMap((b) => b.actions).filter((a) => a.kind === "sandbox_widget");
+  const result = await generateLessonPlanWithModel(async (request) => {
+    requests.push(request);
+    if (request.part === "bootstrap") return JSON.stringify({ outline: course, first_section: section(area) });
+    if (requests.length <= 4) return JSON.stringify(section(motion));
+    return JSON.stringify({ moments: [{ narration: "Compare the paths.", delivery: "neutral",
+      note_creates: [{ content: { title: "Paths", items: ["Compare the curves."] } }] }] });
+  }, input, { on_playable_prefix: ({ compiled }) => counts.push(widgets(compiled.lesson).length) });
+  assert.deepEqual(requests.map((r) => r.section), [undefined, 2, 3, 4, 4]);
+  for (const request of requests.slice(3)) {
+    assert.doesNotMatch(JSON.stringify(request), /sandbox_widget|widget_state/);
+    assert.match(request.system_prompt, /原生组件或普通板书卡片/);
+  }
+  assert.deepEqual(counts, [1, 2, 3, 3]);
+  assert.equal(widgets(result.lesson).length, 3);
+  const direct = plan();
+  direct.sections = Array.from({ length: 4 }, () => plan().sections[0]);
+  assert.throws(() => compileAndValidateLessonPlan(direct, enabled), /frames are in use/);
+});
+
+test("focus and pointing resolve to the widget after it is written", async () => {
+  const first_section = section(area);
+  first_section.moments[0].sandbox_widget.timing = "after_speech";
+  for (const moment of first_section.moments) {
+    moment.focuses = [{ intent: "Watch the triangle", timing: "before_speech" }];
+    moment.points = [{ timing: "before_speech" }];
+  }
+  const result = await generateLessonPlanWithModel(async () => JSON.stringify({ outline, first_section }), input);
+  const beats = result.lesson.steps[0].beats;
+  const write = beats[0].actions.find((a) => a.kind === "sandbox_widget");
+  for (const [index, beat] of beats.entries()) {
+    const focus = beat.actions.find((a) => a.do === "focus");
+    const point = beat.actions.find((a) => a.do === "point");
+    assert.equal(focus.targets[0], write.as);
+    assert.equal(point.target, write.as);
+    if (index === 0) for (const action of [focus, point]) {
+      assert.ok(beat.actions.indexOf(write) < beat.actions.indexOf(action));
+      assert.equal(action.when, "after_speech");
+    }
+  }
+  assert.equal(result.lesson.lesson.tasks, undefined);
+  assert.equal(result.drafts[0].moments[0].actions.find((a) => a.kind === "sandbox_widget").reusable_item, undefined);
+});
+
+test("page source and state names do not declare lesson variables", () => {
+  const content = structuredClone(area);
+  content.html = '<span id="number_01">1</span>' + content.html.replaceAll("slide", "number_02");
+  content.states[1].name = "number_02";
+  const draft = plan(content);
+  draft.numbers = [1, 2].map((initial) => ({ initial, min: 0, max: 10, label: "Unused" }));
+  const compiled = compileAndValidateLessonPlan(draft, enabled);
+  verifyLesson(compiled.lesson, content);
+  assert.match(compiled.view_adjustments.find((a) => a.reason === "planned_number_unused").detail, /n1.*n2/);
+});
+
+test("camera and selection flags without input_modality use admission through generation", async () => {
+  for (const route of [{ camera_input: true }, { selection_input: true }]) {
+    const options = { ...input, ...route };
+    const generated = await generateLessonPlanWithModel(async (request) => {
+      assert.equal(request.part, "bootstrap");
+      assert.equal(request.include_camera_media, true);
+      assert.deepEqual(request.response_schema, lessonPlanFirstRequestSchema(options));
+      return JSON.stringify({ disposition: "generate_lesson", learner_response: "",
+        image_observation: { readability: "readable", observed_content: area.title, uncertainties: [] },
+        course: { outline, first_section: section(area) } });
+    }, options);
+    assert.equal(generated.model_calls, 1);
+    verifyLesson(generated.lesson, area);
+  }
+});
+
+test("Vertex streaming fits the camera and figure schema after ordering", async (t) => {
+  let outgoing;
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    outgoing = JSON.parse(init.body).generationConfig.responseJsonSchema;
+    const chunk = { candidates: [{ content: { parts: [{ text: "{}" }] }, finishReason: "STOP" }] };
+    return new Response(`data: ${JSON.stringify(chunk)}\n\n`, { headers: { "content-type": "text/event-stream" } });
+  });
+  const options = { ...input, camera_input: true, offered_recipes: ["figure"] };
+  await generateLessonPlanWithModel(async (request) => {
+    assert.doesNotMatch(request.system_prompt, /sandbox_widget|widget_state/);
+    await callStructuredModel({
+      endpoint: "https://example.invalid/v1:generateContent", model: "test-model", accessToken: "fixture",
+      timeoutMs: 5000, maxTokens: 64, requestAttempts: 1,
+    }, { label: request.label, turnId: request.turn_id, systemPrompt: request.system_prompt, prompt: request.prompt,
+      responseSchema: request.response_schema, lessonPlanPart: request.part });
+    return JSON.stringify({ disposition: "ignore", course: null, learner_response: "",
+      image_observation: { readability: "unreadable", observed_content: "", uncertainties: [] } });
+  }, options);
+  assert.ok(outgoing.propertyOrdering.includes("image_observation"));
+  assert.ok(inlinedSchemaBytes(outgoing) <= PROVIDER_SCHEMA_BUDGET_BYTES);
+  assert.doesNotMatch(JSON.stringify(outgoing), /sandbox_widget|widget_state/);
+  assert.match(JSON.stringify(outgoing), /figure/);
+});
+
+test("the package and lockfile require the Node version supported by OLL and entities", async () => {
+  const json = async (name) => JSON.parse(await readFile(new URL(`../${name}`, import.meta.url), "utf8"));
+  const pkg = await json("package.json");
+  const { packages } = await json("package-lock.json");
+  assert.equal(pkg.engines.node, ">=20.19.0");
+  assert.deepEqual(packages[""].engines, pkg.engines);
+  assert.deepEqual(packages[""].dependencies, pkg.dependencies);
 });

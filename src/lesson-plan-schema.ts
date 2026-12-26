@@ -1,3 +1,4 @@
+import { withJsonPropertyOrdering } from "./json-stream.js";
 import {
   ALL_CAPABILITY_NAMES,
   LEGACY_CAPABILITY_NAMES,
@@ -17,35 +18,8 @@ import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, 
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 import { MATH_LINE_HANDLES } from "./math-annotations.js";
 
-export type LessonPlanJsonSchema = Record<string, unknown>;
-
-/**
- * Gemini's structured-output budget (gemini-3.6-flash through the Gemini API, probed 2026-11-28 through Coach's own
- * provider code): a response schema past it is refused with HTTP 400 "The specified schema produces a constraint that
- * has too many states for serving". What counts is the schema's text with every `$ref` written out where it is used
- * (`inlinedSchemaBytes`): on the admission bootstrap, last accepted 14,249 B, first rejected 14,333 B. Neither the raw
- * size nor the property count separates them: a schema with its place enum moved into `$defs` and used more often was
- * refused below an accepted raw size, and one with the same 145 properties and shorter names was accepted. The budget
- * keeps a margin below the last accepted size. The first request, which carries every offered recipe, is kept within
- * it (`withinProviderBudget`); the guard in test/provider-schema-budget.test.mjs checks the first request and the
- * outline under every combination of the trial recipes, and a later section drawing one picture of each recipe. The
- * longer-term fix is to send each request only the components it can use (owner, 2026-11-24).
- */
-export const PROVIDER_SCHEMA_BUDGET_BYTES = 14_000;
-// A schema padded to 14,015 B was accepted (2026-11-28), so the budget itself is within what the provider takes.
-
-/** A schema's size as the provider counts it: minified JSON with every `$ref` written out where it is used. */
-export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
-  const definitions = (schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {}) as Record<string, unknown>;
-  const expand = (value: unknown, depth: number): unknown => {
-    if (Array.isArray(value)) return value.map((item) => expand(item, depth));
-    if (!value || typeof value !== "object") return value;
-    const record = value as Record<string, unknown>;
-    if (typeof record.$ref === "string" && depth < 32) return expand(definitions[record.$ref.split("/").at(-1)!], depth + 1);
-    return Object.fromEntries(Object.entries(record).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
-  };
-  return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
-}
+import { inlinedSchemaBytes, PROVIDER_SCHEMA_BUDGET_BYTES, type LessonPlanJsonSchema } from "./provider-schema-budget.js";
+export { inlinedSchemaBytes, PROVIDER_SCHEMA_BUDGET_BYTES, type LessonPlanJsonSchema };
 
 const capabilityNames = ALL_CAPABILITY_NAMES;
 /** A request's offer when none is given: the legacy catalog (Phase 2A: a request offers one family). */
@@ -473,12 +447,15 @@ export function widgetOffered(schema: LessonPlanJsonSchema): boolean {
 }
 
 // Give native features priority. Never relax a native field to fit a widget.
-function offerWidget(schema: LessonPlanJsonSchema, enabled: boolean): LessonPlanJsonSchema {
+function offerWidget(schema: LessonPlanJsonSchema, enabled: boolean, streamingBootstrap = false): LessonPlanJsonSchema {
   if (!enabled) return schema;
   const candidate = structuredClone(schema);
   Object.assign(momentFields(candidate), widgetFields());
   const compatible = vertexCompatible(candidate);
-  return inlinedSchemaBytes(compatible) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
+  // A bootstrap can be routed to Vertex, including as a fallback. Measure its
+  // wire form without sending Vertex-only keywords to other providers.
+  const outgoing = streamingBootstrap ? withJsonPropertyOrdering(compatible) as LessonPlanJsonSchema : compatible;
+  return inlinedSchemaBytes(outgoing) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
 }
 
 export function coerceWidgetCreate(value: unknown, path: string): unknown {
@@ -945,7 +922,7 @@ export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 
 export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
@@ -963,7 +940,7 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
       learner_response: string(480),
       course,
     }, ["disposition", "learner_response", "course"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 
 export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
@@ -986,7 +963,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
       }, ["readability", "observed_content", "uncertainties"]),
       course,
     }, ["disposition", "learner_response", "image_observation", "course"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 
 /**

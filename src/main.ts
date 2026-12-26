@@ -40,10 +40,8 @@ export { PHASE3_HELIUM_MODEL, PHASE3_TEACHING_PARAGRAPH, presetSystemTexts, pres
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
-import {
-  completedJsonObjectProperty,
-  withJsonPropertyOrdering,
-} from "./json-stream.js";
+import { completedJsonObjectProperty } from "./json-stream.js";
+import { inlinedSchemaBytes, vertexBootstrapSchema } from "./provider-schema-budget.js";
 
 const TOOL_NAME = "oll_generate_lesson";
 import {
@@ -1882,7 +1880,7 @@ async function callStreamingBootstrapModel(
   const orderedRequest = request.responseSchema
     ? {
         ...request,
-        responseSchema: withJsonPropertyOrdering(request.responseSchema) as JsonSchema,
+        responseSchema: vertexBootstrapSchema(request.responseSchema),
       }
     : request;
   const requestBody = structuredModelRequestBody(client, orderedRequest, thinkingLevel);
@@ -3405,7 +3403,7 @@ async function main(): Promise<void> {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       // Shadow mode (subject plan P2): record the host's subject signal and what a
       // scoped request would have contained; the request itself stays broad.
       let pluginSignal: PluginSignal | undefined;
@@ -3452,7 +3450,8 @@ async function main(): Promise<void> {
         // answered without a call).
         ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
-          return { component_scope: { ...componentScope, ...(schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {}) } };
+          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema) : schema;
+          return { component_scope: { ...componentScope, ...(outgoing ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(outgoing) } : {}) } };
         })(),
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(

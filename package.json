@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "build": "node scripts/oll-contract.mjs check && esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --external:./lesson-plan.js --banner:js='#!/usr/bin/env node' --outfile=main && esbuild src/lesson-plan-api.ts --bundle --platform=node --format=esm --target=node20 --outfile=lesson-plan.js && chmod +x main",
@@ -19,7 +19,9 @@
     "postinstall": "node scripts/apply-oll-runtime-patch.mjs"
   },
   "dependencies": {
-    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#47e78a91866e2f2f99de5c8faa044ff2477ac20f"
+    "acorn": "8.19.2",
+    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#47e78a91866e2f2f99de5c8faa044ff2477ac20f",
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

@@ -1,7 +1,8 @@
 import {
   compileMathExpression, isSimplestFraction, parseNumericAnswer,
-  validateSandboxWidgetContent, setSandboxWidgetState, type SandboxWidgetContent, type JsonObject,
+  SANDBOX_WIDGET_LIMITS, validateSandboxWidgetContent, setSandboxWidgetState, type SandboxWidgetContent, type JsonObject,
 } from "octos-lesson-language";
+import { widgetGradesAnswers } from "./widget-grading.js";
 import { checkSandboxWidget } from "octos-lesson-language/core/sandbox-widget-check";
 
 import { PLUGIN_RECIPE_REGISTRY } from "./plugins/index.js";
@@ -741,6 +742,8 @@ export interface LessonPlanHostReference {
 }
 
 export interface ResolveLessonPlanOptions {
+  /** The host must explicitly support interactive sandbox pages. */
+  sandbox_widgets_enabled?: boolean;
   host_references?: LessonPlanHostReference[];
   image_resources?: Array<{ asset_id: string }>;
 }
@@ -1095,23 +1098,20 @@ function validatePlacement(value: unknown, path: string): LessonPlanPlacement {
 // OLL validates the envelope (including UTF-8 size) before its separate, non-executing
 // page checker parses markup, CSS and script. Keep diagnostics small enough for a retry.
 function validateWidget(content: JsonObject, path: string): void {
-  const reject = (at: string, message: string): never => fail("LESSON_PLAN_SANDBOX_WIDGET", at, message);
+  const reject = (at: string, message: string): never => {
+    // OLL appends JSON pointer segments to the plan path. Never echo an unbounded field name.
+    const suffix = at.slice(path.length).replace(/\/(\d+)(?=\/|$)/gu, "[$1]").replaceAll("/", ".");
+    fail("LESSON_PLAN_SANDBOX_WIDGET", path + suffix.slice(0, 120), message.slice(0, 600));
+  };
   validateSandboxWidgetContent(content, path, reject);
   const page = content as unknown as LessonPlanWidgetContent;
   const problems = checkSandboxWidget(page);
   if (problems.length) {
     const details = problems.slice(0, 3).map(({ rule, line, message }) =>
-      `${rule}${line ? " line " + line : ""}: ${message.slice(0, 180)}`);
+      `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`);
     reject(`${path}.html`, `Fix sandbox_widget or replace it with board notes. ${details.join(" / ")}`);
   }
-  // OLL forbids task references and answer messages. Also flag common attempts to
-  // check answers entirely inside the page, which produce no message at all.
-  const grading = [
-    /\b(?:check|grade|submit|verify|validate|correct|expected)[ _-]?answers?\b/iu,
-    /\b(?:isCorrect|answerKey|quizScore|gradeQuiz)\b|\b(?:score|correct)\s*(?:\+\+|\+=)|\banswer(?:\.value)?\s*===?/iu,
-    /["'`](?:in)?correct[!.]?["'`]|检查答案|提交答案|答对了|答错了|判分/iu,
-  ];
-  if (grading.some((pattern) => pattern.test(page.html))) {
+  if (widgetGradesAnswers(page.html)) {
     reject(`${path}.html`, "Remove grading and answer checks. Use the widget only for exploration and ask a separate question.");
   }
 }
@@ -1315,6 +1315,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
     });
   });
 
+  let widgetCount = 0;
   const rawSections = array(root.sections, "$lessonPlan.sections");
   if (rawSections.length < 1 || rawSections.length > 24) fail("LESSON_PLAN_SECTIONS", "$lessonPlan.sections", "expected 1 to 24 sections");
   const locals = new Map<string, TargetRecord>();
@@ -1451,6 +1452,10 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         const itemPath = `${momentPath}.actions[${actionOffset}]`;
         const action = record(entry, itemPath);
         const actionKind = action.action;
+        if ((actionKind === "widget_state" || (actionKind === "create" && action.kind === "sandbox_widget"))
+          && options.sandbox_widgets_enabled !== true) {
+          fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Sandbox widgets require explicit host opt-in.");
+        }
         if (actionKind === "create") {
           allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual", "continues"], itemPath);
           if (action.continues !== undefined && (action.kind !== "math" || typeof action.continues !== "boolean")) {
@@ -1465,6 +1470,9 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           const content = validateBoardContent(kind, action.content, `${itemPath}.content`, rawNumbers.length, imageResources.length);
           if (kind === "sandbox_widget") {
             if (widget || action.reusable_item !== undefined) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write one section-local widget without a reusable slot. Change it with widget_state.");
+            if (++widgetCount > SANDBOX_WIDGET_LIMITS.liveFrames) {
+              fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
+            }
             widget = content as JsonObject;
           }
           if (action.distinct_visual !== undefined) {
@@ -1563,6 +1571,9 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
         } else if (actionKind === "widget_state") {
           allowedKeys(action, ["action", "state", "timing", "duration_intent"], itemPath);
           if (!widget) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this section before widget_state.");
+          if (typeof action.state !== "string" || action.state.length > SANDBOX_WIDGET_LIMITS.stateName) {
+            fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, `Choose a declared state of at most ${SANDBOX_WIDGET_LIMITS.stateName} characters.`);
+          }
           setSandboxWidgetState(widget, "state", action.state, (_, message) => fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
           if (action.duration_intent !== undefined && (typeof action.duration_intent !== "string" || !["brief", "normal", "extended"].includes(action.duration_intent))) {

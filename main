@@ -24628,6 +24628,37 @@ function completedJsonObjectProperty(source, propertyName) {
   }
 }
 
+// src/provider-schema-budget.ts
+var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
+function inlinedSchemaBytes(schema) {
+  const definitions = schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {};
+  const expand = (value, depth) => {
+    if (Array.isArray(value)) return value.map((item) => expand(item, depth));
+    if (!value || typeof value !== "object") return value;
+    const record7 = value;
+    if (typeof record7.$ref === "string" && depth < 32) return expand(definitions[record7.$ref.split("/").at(-1)], depth + 1);
+    return Object.fromEntries(Object.entries(record7).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
+  };
+  return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
+}
+function vertexBootstrapSchema(schema) {
+  const ordered = withJsonPropertyOrdering(schema);
+  if (inlinedSchemaBytes(ordered) <= PROVIDER_SCHEMA_BUDGET_BYTES) return ordered;
+  const properties = schema.properties;
+  if (!properties) return schema;
+  const course = properties.course;
+  const compact = { ...schema, propertyOrdering: Object.keys(properties) };
+  if (course?.properties) {
+    compact.properties = { ...properties, course: { ...course, propertyOrdering: Object.keys(course.properties) } };
+  }
+  if (inlinedSchemaBytes(compact) <= PROVIDER_SCHEMA_BUDGET_BYTES) return compact;
+  if (course?.properties) {
+    const courseOnly = { ...schema, properties: compact.properties };
+    if (inlinedSchemaBytes(courseOnly) <= PROVIDER_SCHEMA_BUDGET_BYTES) return courseOnly;
+  }
+  return schema;
+}
+
 // src/learner-teaching.ts
 var TEACH_OCTO_QUESTION_TOOL = "oll_teach_octo_question";
 var TEACH_INK_TO_MATH_TOOL = "oll_teach_ink_to_math";
@@ -26147,7 +26178,7 @@ async function callStreamingBootstrapModel(client, request) {
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema ? {
     ...request,
-    responseSchema: withJsonPropertyOrdering(request.responseSchema)
+    responseSchema: vertexBootstrapSchema(request.responseSchema)
   } : request;
   const requestBody = structuredModelRequestBody(client, orderedRequest, thinkingLevel);
   const diagnostics = orderedRequest.responseSchema ? schemaDiagnostics(orderedRequest.responseSchema) : { sha256: "none", bytes: 0 };
@@ -27439,7 +27470,7 @@ async function main() {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       let pluginSignal;
       try {
         pluginSignal = checkPluginIds(input.plugin_signal, INSTALLED_PLUGINS);
@@ -27475,7 +27506,8 @@ async function main() {
         // answered without a call).
         ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
-          return { component_scope: { ...componentScope, ...schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {} } };
+          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema) : schema;
+          return { component_scope: { ...componentScope, ...outgoing ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(outgoing) } : {} } };
         })()
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(

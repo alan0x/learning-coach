@@ -1,3 +1,4 @@
+import { SANDBOX_WIDGET_LIMITS } from "octos-lesson-language";
 import { lessonText } from "./lesson-text.js";
 import {
   cardPracticeFieldFault,
@@ -547,11 +548,17 @@ function parseModelJson(raw: string, label: string): unknown {
   }
 }
 
-function errorFeedback(error: unknown): string {
-  if (error instanceof LessonPlanError) {
-    return JSON.stringify({ code: error.code, path: error.path, message: error.message });
+function errorFeedback(error: unknown, widgets: boolean): string {
+  const message = error instanceof Error ? error.message : String(error);
+  // An unsupported field can also appear in an unexpected location or in a parser diagnostic.
+  if (!widgets && /sandbox_widget|widget_state/iu.test(message)) {
+    const path = error instanceof LessonPlanError ? error.path.match(/^.*?\.moments\[\d+\]/u)?.[0] : undefined;
+    return JSON.stringify({ code: "LESSON_PLAN_UNKNOWN_FIELD", path, message: "Unsupported field. Use only the fields offered." });
   }
-  return JSON.stringify({ code: "LESSON_PLAN_GENERATION", message: error instanceof Error ? error.message : String(error) });
+  if (error instanceof LessonPlanError) {
+    return JSON.stringify({ code: error.code, path: error.path.slice(0, 300), message: message.slice(0, 800) });
+  }
+  return JSON.stringify({ code: "LESSON_PLAN_GENERATION", message: message.slice(0, 800) });
 }
 
 // Trace only (on_rejected_part): repair prompts use errorFeedback, which this does not change.
@@ -2564,6 +2571,14 @@ function lowerModelSectionDraft(
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
   }
+  if (!widgets) {
+    candidate.moments.forEach((moment, index) => {
+      if (moment && typeof moment === "object" && ("sandbox_widget" in moment || "widget_state" in moment)) {
+        throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `$lessonPlanModelSection.moments[${index}]`,
+          "Unsupported field. Use only the fields offered for this moment.");
+      }
+    });
+  }
   if (candidate.card_activities !== undefined && !Array.isArray(candidate.card_activities)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.card_activities", "expected an array");
   }
@@ -2775,6 +2790,7 @@ function lowerModelSectionDraft(
       if (!momentKeys.has(key)) throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `${path}.${key}`, "unknown field");
     }
     const ordered: Array<{ order: number; action: Record<string, unknown> }> = [];
+    const presentations: Record<string, unknown>[] = [];
     for (const [collectionName, descriptor] of Object.entries(modelActionCollections)) {
       const collection = moment[collectionName] ?? [];
       if (!Array.isArray(collection)) {
@@ -2790,7 +2806,7 @@ function lowerModelSectionDraft(
           ...(entry as Record<string, unknown>),
         };
         if ((entry as Record<string, unknown>).kind === "sandbox_widget" || (entry as Record<string, unknown>).action === "widget_state") {
-          throw new LessonPlanError("LESSON_PLAN_SANDBOX_WIDGET", entryPath, "Widgets require their own moment fields when offered.");
+          throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", path, "Unsupported field. Use only the fields offered for this moment.");
         }
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
@@ -2832,7 +2848,6 @@ function lowerModelSectionDraft(
             cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
           }
         }
-        const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);
           const declaration = courseVisuals[visualPosition - 1];
@@ -2853,19 +2868,18 @@ function lowerModelSectionDraft(
           if (declaration.relation === "comparison") action.distinct_visual = true;
           delete action.course_visual;
         }
-        ordered.push({
-          order,
-          action: {
-            action: descriptor.action,
-            ...lowerModelActionReferences(
-              descriptor.action,
-              action,
-              momentIndex + 1,
-              outline.numbers?.length ?? 0,
-              (outline.numbers ?? []).map((number) => number.label ?? ""),
-            ),
-          },
-        });
+        const lowered = {
+          action: descriptor.action,
+          ...lowerModelActionReferences(
+            descriptor.action,
+            action,
+            momentIndex + 1,
+            outline.numbers?.length ?? 0,
+            (outline.numbers ?? []).map((number) => number.label ?? ""),
+          ),
+        };
+        if (descriptor.action === "create") ordered.push({ order: ordered.length + 1, action: lowered });
+        else presentations.push(lowered);
       });
     }
     for (const field of ["sandbox_widget", "widget_state"] as const) {
@@ -2880,6 +2894,8 @@ function lowerModelSectionDraft(
         : { action: field, ...entry };
       ordered.push({ order: ordered.length + 1, action });
     }
+    // All creates must have local addresses before we resolve focus and pointing.
+    for (const action of presentations) ordered.push({ order: ordered.length + 1, action });
     // A card's next step (a recipe's `then_create`): a revision of the card, first in this moment, as the
     // create the model wrote here would have been.
     for (const [position, revision] of programRevisions ?? []) {
@@ -3275,8 +3291,10 @@ function lowerModelSectionDraft(
     reference: Record<string, unknown>;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
   }>();
-  const activeVisualReferences = (): Record<string, unknown>[] => (
-    courseVisuals.flatMap((visual) => {
+  let activeWidget: Record<string, unknown> | undefined;
+  const activeVisualReferences = (): Record<string, unknown>[] => [
+    ...(activeWidget ? [activeWidget] : []),
+    ...courseVisuals.flatMap((visual) => {
       if (!visual.use_sections.includes(expectedSection)) return [];
       if (visual.create_section < expectedSection) {
         return [{
@@ -3287,8 +3305,8 @@ function lowerModelSectionDraft(
       }
       const current = currentReusableTargets.get(visual.reusable_item)?.reference;
       return current ? [structuredClone(current)] : [];
-    })
-  );
+    }),
+  ];
   moments.forEach((moment, momentIndex) => {
     const currentCounts = { local_board_item: 0, local_connection: 0, local_group: 0 };
     const existingLocal = (value: unknown): boolean => {
@@ -3423,7 +3441,8 @@ function lowerModelSectionDraft(
             ...(capability ? { capability } : {}),
           });
         }
-        if (capability) {
+        if (action.kind === "sandbox_widget") activeWidget = latestBoardReference;
+        if (capability || action.kind === "sandbox_widget") {
           latestVisualReference = structuredClone(latestBoardReference);
           latestVisualCapability = capability;
         }
@@ -3934,6 +3953,24 @@ function sectionIndexFromError(error: unknown, sectionCount: number): number | u
   return Number.isInteger(offset) && offset >= 0 && offset < sectionCount ? offset + 1 : undefined;
 }
 
+// Resolve the action in the exact normalized draft being assembled. Other creates or
+// removed actions can change its index between the model reply and validation.
+function assembleGeneratedPlan(outline: LessonPlanOutline, drafts: LessonPlanSectionDraft[], options?: CompileLessonPlanOptions): LessonPlan {
+  try {
+    return assembleLessonPlan(outline, drafts, options);
+  } catch (error) {
+    if (!(error instanceof LessonPlanError)) throw error;
+    const match = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(error.path);
+    if (!match) throw error;
+    const action = drafts[Number(match[1])]?.moments[Number(match[2])]?.actions[Number(match[3])];
+    const field = action?.action === "create" && action.kind === "sandbox_widget" ? action.kind
+      : action?.action === "widget_state" ? action.action : undefined;
+    if (!field) throw error;
+    const path = error.path.replace(/\.actions\[\d+\]/u, `.${field}`);
+    throw new LessonPlanError(error.code, path, error.message.slice(error.path.length + 2));
+  }
+}
+
 function compilePrefix(
   outline: LessonPlanOutline,
   drafts: LessonPlanSectionDraft[],
@@ -3955,7 +3992,7 @@ function prefixPlan(
   options: CompileLessonPlanOptions | undefined,
 ): LessonPlan {
   const normalized = prefixSections(outline, drafts, options);
-  return assembleLessonPlan(normalized.outline, normalized.drafts, options);
+  return assembleGeneratedPlan(normalized.outline, normalized.drafts, options);
 }
 
 /**
@@ -4366,6 +4403,11 @@ function lessonOffer(input: LessonPlanGenerationInput): readonly LessonPlanCapab
   return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
 
+function requiresAdmission(input: LessonPlanGenerationInput): boolean {
+  return input.camera_input === true || input.selection_input === true
+    || input.input_modality === "voice" || input.input_modality === "text";
+}
+
 /** The first request's response schema (the combined outline and first section) on its route. */
 function firstRequestSchema(
   observeCamera: boolean,
@@ -4390,7 +4432,7 @@ export function lessonPlanFirstRequestSchema(input: LessonPlanGenerationInput): 
   if (locallyUnsupportedLessonRequest(input.learner_request, input.language)) return undefined;
   return firstRequestSchema(
     input.camera_input === true || input.selection_input === true,
-    input.input_modality === "voice" || input.input_modality === "text",
+    requiresAdmission(input),
     requestParts(input).length,
     lessonOffer(input),
     input.sandbox_widgets_enabled === true,
@@ -4402,7 +4444,11 @@ export async function generateLessonPlanWithModel(
   input: LessonPlanGenerationInput,
   options: GenerateLessonPlanOptions = {},
 ): Promise<LessonPlanGenerationResult> {
-  options = { ...options, compile: { ...options.compile, language: input.language ?? options.compile?.language } };
+  options = { ...options, compile: {
+    ...options.compile,
+    language: input.language ?? options.compile?.language,
+    sandbox_widgets_enabled: input.sandbox_widgets_enabled === true,
+  } };
   const unsupportedResponse = locallyUnsupportedLessonRequest(input.learner_request, input.language);
   if (unsupportedResponse) {
     return {
@@ -4414,7 +4460,7 @@ export async function generateLessonPlanWithModel(
   const maxAttempts = positiveInteger(options.max_attempts_per_part, 3, "max_attempts_per_part");
   let context = inputContext(input);
   const fixedRequestParts = requestParts(input);
-  const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
+  const admissionInput = requiresAdmission(input);
   // The recipes every request of this lesson offers: the host's picked components, or every recipe.
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
@@ -4936,7 +4982,7 @@ export async function generateLessonPlanWithModel(
             [...LESSON_PLAN_CAPABILITY_REGISTRY[capability].number_inputs],
             recipeGuidance(capability, offeredCapabilities()),
           ]),
-          ...(outlineError ? { previous_validation_error: errorFeedback(outlineError) } : {}),
+          ...(outlineError ? { previous_validation_error: errorFeedback(outlineError, input.sandbox_widgets_enabled === true) } : {}),
         }),
         response_schema: observeCamera
           ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered)
@@ -5433,7 +5479,7 @@ export async function generateLessonPlanWithModel(
     // Also when the lesson draws a component card (route B trial): a later section is told each card's parameters now.
     const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
     if (cards || still || components) try {
-      compiled = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+      compiled = compileAndValidateLessonPlan(assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch { compiled = undefined; }
     return { normalized, compiled };
   };
@@ -5474,8 +5520,12 @@ export async function generateLessonPlanWithModel(
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : undefined;
+    // Widgets stay visible for the rest of the lesson. Recount the accepted prefix on each retry.
+    const retained = prior?.normalized.drafts.flatMap((draft) => draft.moments)
+      .flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "sandbox_widget").length ?? 0;
+    const atCapacity = retained >= SANDBOX_WIDGET_LIMITS.liveFrames;
     const responseSchema = buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
-      practiceCardPositionsForSection(outline, drafts, section), input.sandbox_widgets_enabled === true);
+      practiceCardPositionsForSection(outline, drafts, section), input.sandbox_widgets_enabled === true && !atCapacity);
     const widgets = input.sandbox_widgets_enabled === true && widgetOffered(responseSchema);
     // Living Math lite (OLL 0046): what the schema offers is described, and with marks the lines they may name.
     const surface = mathSurfaceOffered(responseSchema);
@@ -5490,7 +5540,8 @@ export async function generateLessonPlanWithModel(
         system_prompt: withWidgetGuidance(withMathSurfaceLines(section === 1
           ? withContextRules(withDirectorLine(sectionPrompt, outline), context)
           : [withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext), LATER_SECTION_RECORD_RULE,
-            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"), surface), widgets),
+            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"), surface), widgets)
+          + (atCapacity ? "\n本课的自定义交互画面已达上限。本节请用可用的原生组件或普通板书卡片。" : ""),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
@@ -5502,7 +5553,7 @@ export async function generateLessonPlanWithModel(
           ...([...withdrawnNotes.keys()].some((from) => from <= section)
             ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {}),
           ...(sectionErrors.has(section)
-            ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) }
+            ? { previous_validation_error: errorFeedback(sectionErrors.get(section), widgets) }
             : {}),
           ...(surface.marks ? {
             earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
@@ -5940,7 +5991,7 @@ export async function generateLessonPlanWithModel(
         ? { ...draft!, student_activities: [...(draft!.student_activities ?? []), target] } : draft!);
       try {
         const normalized = normalizeExecutableNumberInteractions(outline, candidate);
-        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        compileAndValidateLessonPlan(assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
         drafts[section - 1] = candidate[section - 1]!;
       } catch (error) {
         await options.on_program_adjustment?.({ kind: "card_practice_removed", section, reason: "component_practice_left_out",
@@ -6135,7 +6186,7 @@ export async function generateLessonPlanWithModel(
   for (let attempt = 1; attempt <= outline.sections.length * maxAttempts; attempt += 1) {
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
-      const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
+      const plan = assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile);
       compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1" });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;

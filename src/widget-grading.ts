@@ -1,0 +1,121 @@
+import { parse, type AnyNode } from "acorn";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
+
+const gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
+const verdictText = /\b(?:correct|incorrect|wrong|right(?!\s+(?:angle|side|triangle|lens))|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
+const answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
+const scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
+
+function widgetMemberName(node: AnyNode): string | undefined {
+  if (node.type !== "MemberExpression") return undefined;
+  if (!node.computed && node.property.type === "Identifier") return node.property.name;
+  return node.property.type === "Literal" ? String(node.property.value) : undefined;
+}
+
+// OLL has already bounded script size, depth and syntax. Walk the parsed expressions,
+// propagating input, comparisons and verdicts through local values and branches.
+// Selector strings and property names are not feedback displayed by the page.
+function scriptGradesAnswers(source: string): boolean {
+  let grading = false;
+  const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
+  const gradedWrite = input | comparison | feedback | display;
+  const checkWrite = (flags: number) => {
+    if ((flags & gradedWrite) === gradedWrite || ((flags & display) && (flags & explicitPrompt))) grading = true;
+    return flags;
+  };
+  const values = new Map<string, number>();
+  function inspect(node: AnyNode, condition = 0): number {
+    if (grading) return 0;
+    switch (node.type) {
+      case "Literal":
+      case "TemplateElement": {
+        const text = node.type === "Literal" ? node.value : node.value.cooked;
+        if (typeof text !== "string") return 0;
+        if (gradingPrompt.test(text)) return feedback | explicitPrompt;
+        return verdictText.test(text) ? feedback : 0;
+      }
+      case "Identifier":
+        return values.get(node.name) ?? (/^(?:guess|answer|response|答案)$/iu.test(node.name) ? input : 0);
+      case "MemberExpression":
+        return /^(?:value|valueAsNumber|checked)$/u.test(widgetMemberName(node) ?? "") ? input : inspect(node.object, condition);
+      case "BinaryExpression": {
+        const flags = inspect(node.left, condition) | inspect(node.right, condition);
+        return flags | (/^(?:[!=]==?|[<>]=?)$/u.test(node.operator) ? comparison : 0);
+      }
+      case "IfStatement":
+      case "ConditionalExpression": {
+        const test = inspect(node.test, condition) | condition;
+        return test | inspect(node.consequent, test) | (node.alternate ? inspect(node.alternate, test) : 0);
+      }
+      case "LogicalExpression": {
+        const left = inspect(node.left, condition);
+        return left | inspect(node.right, left | condition);
+      }
+      case "VariableDeclarator":
+      case "AssignmentExpression": {
+        const target = node.type === "VariableDeclarator" ? node.id : node.left;
+        const value = node.type === "VariableDeclarator" ? node.init : node.right;
+        const flags = (value ? inspect(value, condition) : 0) | condition;
+        if (target.type === "Identifier") {
+          values.set(target.name, flags);
+          if (answerCheck.test(target.name) || (scoreCounter.test(target.name) && (flags & comparison))) grading = true;
+        } else if (/^(?:textContent|innerText|value|className)$/u.test(widgetMemberName(target) ?? "")) {
+          return checkWrite(flags | display);
+        }
+        return flags;
+      }
+      case "UpdateExpression":
+        if (node.argument.type === "Identifier" && scoreCounter.test(node.argument.name)) grading = true;
+        return 0;
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression": {
+        if (node.id && answerCheck.test(node.id.name)) grading = true;
+        const flags = inspect(node.body);
+        if (node.id) values.set(node.id.name, flags);
+        return flags;
+      }
+      case "CallExpression": {
+        const method = widgetMemberName(node.callee);
+        if (method && ["getElementById", "querySelector", "querySelectorAll", "getAttribute"].includes(method)) return 0;
+        const flags = node.arguments.reduce((bits, arg) => bits | inspect(arg, condition), condition)
+          | inspect(node.callee, condition);
+        if (method && ["append", "prepend", "replaceChildren", "fillText", "strokeText", "setAttribute"].includes(method)) {
+          return checkWrite(flags | display);
+        }
+        // A local helper can receive either the input or the verdict as an argument.
+        return node.callee.type === "Identifier" && values.has(node.callee.name) ? checkWrite(flags) : flags;
+      }
+      default: {
+        let flags = 0;
+        for (const value of Object.values(node)) {
+          for (const child of Array.isArray(value) ? value : [value]) {
+            if (child && typeof child.type === "string") flags |= inspect(child, condition);
+          }
+        }
+        return flags;
+      }
+    }
+  }
+  inspect(parse(source, { ecmaVersion: 2022 }));
+  return grading;
+}
+
+export function widgetGradesAnswers(html: string): boolean {
+  let grading = false;
+  function read(node: DefaultTreeAdapterMap["childNode"]): string {
+    if ("value" in node) return node.value;
+    if (!("tagName" in node) || node.tagName === "style") return "";
+    if (node.tagName === "script") {
+      grading ||= scriptGradesAnswers(node.childNodes.map(read).join(""));
+      return "";
+    }
+    const text = node.childNodes.map(read).join("");
+    if (node.attrs.some(({ name }) => name === "hidden")) return "";
+    const button = node.tagName === "input" && node.attrs.some(({ name, value }) => name === "type" && value === "button");
+    const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || (button && name === "value"));
+    return [text, ...labels.map(({ value }) => value)].join(" ");
+  }
+  const text = parseFragment(html).childNodes.map(read).join(" ");
+  return grading || gradingPrompt.test(text);
+}

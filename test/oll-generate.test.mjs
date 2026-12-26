@@ -2699,10 +2699,11 @@ test("component scores scope the lesson's requests and are traced; without them 
   assert.equal(scope.none_first, false);
   assert.equal(scope.none_certain, false);
   assert.equal(scope.none_clear, false);
-  assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
-    learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes: ["number_line_rounding", "place_value_chart"] })));
-  assert.ok(scope.first_request_inlined_schema_bytes < api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
-    learner_request: "请解释为什么负负得正", input_modality: "text" })) - 4000);
+  assert.equal(scope.first_request_inlined_schema_bytes, api.inlinedSchemaBytes(scored.requests[0].generationConfig.responseJsonSchema));
+  assert.ok(scope.first_request_inlined_schema_bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES);
+  const schemaSize = (offered_recipes) => api.inlinedSchemaBytes(api.lessonPlanFirstRequestSchema({
+    learner_request: "请解释为什么负负得正", input_modality: "text", offered_recipes }));
+  assert.ok(schemaSize(["number_line_rounding", "place_value_chart"]) < schemaSize(undefined) - 4000);
   // The first request offers the two picked recipes, in catalog order.
   const prompt = (run) => JSON.parse(run.requests[0].contents[0].parts.find((part) => part.text).text);
   assert.equal(prompt(scored).visual_recipes.length, 2);

@@ -42909,6 +42909,130 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.WBR
 ]);
 
+// node_modules/parse5/dist/index.js
+function parseFragment(fragmentContext, html, options) {
+  if (typeof fragmentContext === "string") {
+    options = html;
+    html = fragmentContext;
+    fragmentContext = null;
+  }
+  const parser = Parser3.getFragmentParser(fragmentContext, options);
+  parser.tokenizer.write(html, true);
+  return parser.getFragment();
+}
+
+// src/widget-grading.ts
+var gradingPrompt = /\b(?:check|submit|grade|verify|validate|correct|expected)\s+(?:(?:my|your|the)\s+)?answers?\b|\b(?:quiz score|your score)\b|检查答案|核对答案|提交答案|答对|答错|判分|得分/iu;
+var verdictText = /\b(?:correct|incorrect|wrong|right(?!\s+(?:angle|side|triangle|lens))|try again|score|points earned)\b|答对|答错|正确|错误|再试|得分|分数/iu;
+var answerCheck = /^(?:(?:check|grade|submit|verify|validate|correct|expected)_?answers?|is_?correct|answer_?key|quiz_?score|grade_?quiz)$/iu;
+var scoreCounter = /^(?:score|quizScore|得分|分数)$/iu;
+function widgetMemberName(node) {
+  if (node.type !== "MemberExpression") return void 0;
+  if (!node.computed && node.property.type === "Identifier") return node.property.name;
+  return node.property.type === "Literal" ? String(node.property.value) : void 0;
+}
+function scriptGradesAnswers(source) {
+  let grading = false;
+  const input = 1, comparison = 2, feedback = 4, display = 8, explicitPrompt = 16;
+  const gradedWrite = input | comparison | feedback | display;
+  const checkWrite = (flags) => {
+    if ((flags & gradedWrite) === gradedWrite || flags & display && flags & explicitPrompt) grading = true;
+    return flags;
+  };
+  const values = /* @__PURE__ */ new Map();
+  function inspect2(node, condition = 0) {
+    if (grading) return 0;
+    switch (node.type) {
+      case "Literal":
+      case "TemplateElement": {
+        const text8 = node.type === "Literal" ? node.value : node.value.cooked;
+        if (typeof text8 !== "string") return 0;
+        if (gradingPrompt.test(text8)) return feedback | explicitPrompt;
+        return verdictText.test(text8) ? feedback : 0;
+      }
+      case "Identifier":
+        return values.get(node.name) ?? (/^(?:guess|answer|response|答案)$/iu.test(node.name) ? input : 0);
+      case "MemberExpression":
+        return /^(?:value|valueAsNumber|checked)$/u.test(widgetMemberName(node) ?? "") ? input : inspect2(node.object, condition);
+      case "BinaryExpression": {
+        const flags = inspect2(node.left, condition) | inspect2(node.right, condition);
+        return flags | (/^(?:[!=]==?|[<>]=?)$/u.test(node.operator) ? comparison : 0);
+      }
+      case "IfStatement":
+      case "ConditionalExpression": {
+        const test = inspect2(node.test, condition) | condition;
+        return test | inspect2(node.consequent, test) | (node.alternate ? inspect2(node.alternate, test) : 0);
+      }
+      case "LogicalExpression": {
+        const left = inspect2(node.left, condition);
+        return left | inspect2(node.right, left | condition);
+      }
+      case "VariableDeclarator":
+      case "AssignmentExpression": {
+        const target = node.type === "VariableDeclarator" ? node.id : node.left;
+        const value2 = node.type === "VariableDeclarator" ? node.init : node.right;
+        const flags = (value2 ? inspect2(value2, condition) : 0) | condition;
+        if (target.type === "Identifier") {
+          values.set(target.name, flags);
+          if (answerCheck.test(target.name) || scoreCounter.test(target.name) && flags & comparison) grading = true;
+        } else if (/^(?:textContent|innerText|value|className)$/u.test(widgetMemberName(target) ?? "")) {
+          return checkWrite(flags | display);
+        }
+        return flags;
+      }
+      case "UpdateExpression":
+        if (node.argument.type === "Identifier" && scoreCounter.test(node.argument.name)) grading = true;
+        return 0;
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression": {
+        if (node.id && answerCheck.test(node.id.name)) grading = true;
+        const flags = inspect2(node.body);
+        if (node.id) values.set(node.id.name, flags);
+        return flags;
+      }
+      case "CallExpression": {
+        const method = widgetMemberName(node.callee);
+        if (method && ["getElementById", "querySelector", "querySelectorAll", "getAttribute"].includes(method)) return 0;
+        const flags = node.arguments.reduce((bits, arg) => bits | inspect2(arg, condition), condition) | inspect2(node.callee, condition);
+        if (method && ["append", "prepend", "replaceChildren", "fillText", "strokeText", "setAttribute"].includes(method)) {
+          return checkWrite(flags | display);
+        }
+        return node.callee.type === "Identifier" && values.has(node.callee.name) ? checkWrite(flags) : flags;
+      }
+      default: {
+        let flags = 0;
+        for (const value2 of Object.values(node)) {
+          for (const child of Array.isArray(value2) ? value2 : [value2]) {
+            if (child && typeof child.type === "string") flags |= inspect2(child, condition);
+          }
+        }
+        return flags;
+      }
+    }
+  }
+  inspect2(parse3(source, { ecmaVersion: 2022 }));
+  return grading;
+}
+function widgetGradesAnswers(html) {
+  let grading = false;
+  function read8(node) {
+    if ("value" in node) return node.value;
+    if (!("tagName" in node) || node.tagName === "style") return "";
+    if (node.tagName === "script") {
+      grading ||= scriptGradesAnswers(node.childNodes.map(read8).join(""));
+      return "";
+    }
+    const text9 = node.childNodes.map(read8).join("");
+    if (node.attrs.some(({ name }) => name === "hidden")) return "";
+    const button = node.tagName === "input" && node.attrs.some(({ name, value: value2 }) => name === "type" && value2 === "button");
+    const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || button && name === "value");
+    return [text9, ...labels.map(({ value: value2 }) => value2)].join(" ");
+  }
+  const text8 = parseFragment(html).childNodes.map(read8).join(" ");
+  return grading || gradingPrompt.test(text8);
+}
+
 // node_modules/octos-lesson-language/dist/packages/core/src/sandbox-widget-check.js
 var SANDBOX_WIDGET_WORK = { turns: 1e4, total: 2e5, htmlNodes: 1024, astNodes: 6e3, depth: 80, steps: 25e4, problems: 32 };
 var NAMED = new Map([
@@ -53883,20 +54007,18 @@ function validatePlacement2(value2, path2) {
   return placement;
 }
 function validateWidget(content, path2) {
-  const reject = (at3, message) => fail3("LESSON_PLAN_SANDBOX_WIDGET", at3, message);
+  const reject = (at3, message) => {
+    const suffix = at3.slice(path2.length).replace(/\/(\d+)(?=\/|$)/gu, "[$1]").replaceAll("/", ".");
+    fail3("LESSON_PLAN_SANDBOX_WIDGET", path2 + suffix.slice(0, 120), message.slice(0, 600));
+  };
   validateSandboxWidgetContent(content, path2, reject);
   const page2 = content;
   const problems = checkSandboxWidget(page2);
   if (problems.length) {
-    const details = problems.slice(0, 3).map(({ rule, line, message }) => `${rule}${line ? " line " + line : ""}: ${message.slice(0, 180)}`);
+    const details = problems.slice(0, 3).map(({ rule, line, message }) => `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`);
     reject(`${path2}.html`, `Fix sandbox_widget or replace it with board notes. ${details.join(" / ")}`);
   }
-  const grading = [
-    /\b(?:check|grade|submit|verify|validate|correct|expected)[ _-]?answers?\b/iu,
-    /\b(?:isCorrect|answerKey|quizScore|gradeQuiz)\b|\b(?:score|correct)\s*(?:\+\+|\+=)|\banswer(?:\.value)?\s*===?/iu,
-    /["'`](?:in)?correct[!.]?["'`]|检查答案|提交答案|答对了|答错了|判分/iu
-  ];
-  if (grading.some((pattern) => pattern.test(page2.html))) {
+  if (widgetGradesAnswers(page2.html)) {
     reject(`${path2}.html`, "Remove grading and answer checks. Use the widget only for exploration and ask a separate question.");
   }
 }
@@ -54074,6 +54196,7 @@ function resolveLessonPlan(value2, options = {}) {
       hostParts: new Set(host.parts ?? [])
     });
   });
+  let widgetCount = 0;
   const rawSections = array(root2.sections, "$lessonPlan.sections");
   if (rawSections.length < 1 || rawSections.length > 24) fail3("LESSON_PLAN_SECTIONS", "$lessonPlan.sections", "expected 1 to 24 sections");
   const locals = /* @__PURE__ */ new Map();
@@ -54201,6 +54324,9 @@ function resolveLessonPlan(value2, options = {}) {
         const itemPath = `${momentPath}.actions[${actionOffset}]`;
         const action = record10(entry, itemPath);
         const actionKind = action.action;
+        if ((actionKind === "widget_state" || actionKind === "create" && action.kind === "sandbox_widget") && options.sandbox_widgets_enabled !== true) {
+          fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Sandbox widgets require explicit host opt-in.");
+        }
         if (actionKind === "create") {
           allowedKeys(action, ["action", "kind", "role", "content", "timing", "placement", "reusable_item", "distinct_visual", "continues"], itemPath);
           if (action.continues !== void 0 && (action.kind !== "math" || typeof action.continues !== "boolean")) {
@@ -54215,6 +54341,9 @@ function resolveLessonPlan(value2, options = {}) {
           const content = validateBoardContent(kind, action.content, `${itemPath}.content`, rawNumbers.length, imageResources.length);
           if (kind === "sandbox_widget") {
             if (widget || action.reusable_item !== void 0) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write one section-local widget without a reusable slot. Change it with widget_state.");
+            if (++widgetCount > SANDBOX_WIDGET_LIMITS.liveFrames) {
+              fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
+            }
             widget = content;
           }
           if (action.distinct_visual !== void 0) {
@@ -54309,6 +54438,9 @@ function resolveLessonPlan(value2, options = {}) {
         } else if (actionKind === "widget_state") {
           allowedKeys(action, ["action", "state", "timing", "duration_intent"], itemPath);
           if (!widget) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this section before widget_state.");
+          if (typeof action.state !== "string" || action.state.length > SANDBOX_WIDGET_LIMITS.stateName) {
+            fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, `Choose a declared state of at most ${SANDBOX_WIDGET_LIMITS.stateName} characters.`);
+          }
           setSandboxWidgetState(widget, "state", action.state, (_, message) => fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
           if (action.duration_intent !== void 0 && (typeof action.duration_intent !== "string" || !["brief", "normal", "extended"].includes(action.duration_intent))) {
@@ -76329,7 +76461,30 @@ function compileLessonPlan(value2, options = {}) {
   if (!resultCard && conclusion && !closeFocus.some((target) => String(target).split("#")[0] === conclusion.as)) {
     closeFocus.push(conclusion.as);
   }
-  const used = new Set([...JSON.stringify({ steps: steps2.map((step) => step.beats.map(({ actions, start }) => ({ actions, start }))), tasks }).matchAll(/\bnumber_(\d{2,})\b/gu)].map((match) => Number(match[1])));
+  const used = /* @__PURE__ */ new Set();
+  const use = (expression) => {
+    if (typeof expression !== "string") return;
+    for (const match of expression.matchAll(/\bnumber_(\d{2,})\b/gu)) used.add(Number(match[1]));
+  };
+  const readBindings = (content) => {
+    if (!content || typeof content !== "object") return;
+    for (const [key, value3] of Object.entries(content)) {
+      if (key === "expression" || key === "variable") use(value3);
+      else readBindings(value3);
+    }
+  };
+  for (const step of steps2) for (const beat of step.beats) {
+    beat.start?.variables?.forEach(use);
+    for (const action of beat.actions) {
+      if (action.do === "animate") use(action.variable);
+      if (action.do === "write" && action.kind !== "sandbox_widget" || action.do === "revise") readBindings(action.content);
+    }
+  }
+  for (const task of tasks) {
+    task.start?.variables?.forEach(use);
+    for (const operation of task.allowed_operations) if (operation.kind === "variable_change") use(operation.variable);
+    if (task.completion.kind === "expression_target") use(task.completion.expression);
+  }
   const declared = (index) => !unboundNumbers.has(index) && (used.has(index) || plan.numbers?.[index - 1]?.student_control !== void 0);
   const unusedNumbers = (plan.numbers ?? []).flatMap((number, index) => !declared(index + 1) ? [`n${index + 1} (${JSON.stringify(number.label)}, starting at ${number.initial})`] : []);
   if (unusedNumbers.length) {
@@ -76594,7 +76749,86 @@ function joinSpoken(said, more) {
   return /[\u2014\u2026\u201c\u201d\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]$/u.test(said.trimEnd()) ? `${said.trimEnd()}${more}` : `${said.trimEnd()} ${more}`;
 }
 
-// src/lesson-plan-schema.ts
+// src/json-stream.ts
+function withJsonPropertyOrdering(value2) {
+  if (Array.isArray(value2)) return value2.map(withJsonPropertyOrdering);
+  if (!value2 || typeof value2 !== "object") return value2;
+  const result = Object.fromEntries(
+    Object.entries(value2).map(([key, child]) => [key, withJsonPropertyOrdering(child)])
+  );
+  if (result.type === "object" && result.properties && typeof result.properties === "object") {
+    result.propertyOrdering = Object.keys(result.properties);
+  }
+  return result;
+}
+function completedObjectText(source, propertyName) {
+  let index = 0;
+  while (index < source.length) {
+    if (source[index] !== '"') {
+      index += 1;
+      continue;
+    }
+    const stringStart = index;
+    index += 1;
+    let value2 = "";
+    let escaped = false;
+    for (; index < source.length; index += 1) {
+      const character = source[index];
+      if (escaped) {
+        escaped = false;
+        value2 += character;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === '"') {
+        break;
+      } else {
+        value2 += character;
+      }
+    }
+    if (index >= source.length || value2 !== propertyName) {
+      index = Math.max(index + 1, stringStart + 1);
+      continue;
+    }
+    index += 1;
+    while (/\s/u.test(source[index] || "")) index += 1;
+    if (source[index] !== ":") continue;
+    index += 1;
+    while (/\s/u.test(source[index] || "")) index += 1;
+    if (source[index] !== "{") continue;
+    const objectStart = index;
+    let depth = 0;
+    let inString = false;
+    let objectEscaped = false;
+    for (; index < source.length; index += 1) {
+      const character = source[index];
+      if (inString) {
+        if (objectEscaped) objectEscaped = false;
+        else if (character === "\\") objectEscaped = true;
+        else if (character === '"') inString = false;
+        continue;
+      }
+      if (character === '"') inString = true;
+      else if (character === "{") depth += 1;
+      else if (character === "}") {
+        depth -= 1;
+        if (depth === 0) return source.slice(objectStart, index + 1);
+      }
+    }
+    return void 0;
+  }
+  return void 0;
+}
+function completedJsonObjectProperty(source, propertyName) {
+  const text8 = completedObjectText(source, propertyName);
+  if (text8 === void 0) return void 0;
+  try {
+    return JSON.parse(text8);
+  } catch {
+    return void 0;
+  }
+}
+
+// src/provider-schema-budget.ts
 var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
 function inlinedSchemaBytes(schema) {
   const definitions = schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {};
@@ -76607,6 +76841,8 @@ function inlinedSchemaBytes(schema) {
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
+
+// src/lesson-plan-schema.ts
 var capabilityNames = ALL_CAPABILITY_NAMES;
 var defaultOffer = LEGACY_CAPABILITY_NAMES;
 var timingNames = ["before_speech", "during_speech", "after_speech"];
@@ -76889,12 +77125,13 @@ function momentFields(schema) {
 function widgetOffered(schema) {
   return Object.hasOwn(momentFields(schema), "sandbox_widget");
 }
-function offerWidget(schema, enabled) {
+function offerWidget(schema, enabled, streamingBootstrap = false) {
   if (!enabled) return schema;
   const candidate = structuredClone(schema);
   Object.assign(momentFields(candidate), widgetFields());
   const compatible = vertexCompatible(candidate);
-  return inlinedSchemaBytes(compatible) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
+  const outgoing = streamingBootstrap ? withJsonPropertyOrdering(compatible) : compatible;
+  return inlinedSchemaBytes(outgoing) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
 }
 function coerceWidgetCreate(value2, path2) {
   return coerceModelNumbers(value2, widgetFields().sandbox_widget, path2);
@@ -77211,7 +77448,7 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defa
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface, extras.thinking)
     }, ["outline", "first_section"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer, sandboxWidgets = false) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -77228,7 +77465,7 @@ function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offer
       learner_response: string(480),
       course
     }, ["disposition", "learner_response", "course"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer, sandboxWidgets = false) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -77250,7 +77487,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
       }, ["readability", "observed_content", "uncertainties"]),
       course
     }, ["disposition", "learner_response", "image_observation", "course"])));
-  }), sandboxWidgets);
+  }), sandboxWidgets, true);
 }
 function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
@@ -77639,74 +77876,6 @@ function coerceLessonPlanBootstrapSectionModelNumbers(value2, drops, offered = d
     });
   });
   return coerced;
-}
-
-// src/json-stream.ts
-function completedObjectText(source, propertyName) {
-  let index = 0;
-  while (index < source.length) {
-    if (source[index] !== '"') {
-      index += 1;
-      continue;
-    }
-    const stringStart = index;
-    index += 1;
-    let value2 = "";
-    let escaped = false;
-    for (; index < source.length; index += 1) {
-      const character = source[index];
-      if (escaped) {
-        escaped = false;
-        value2 += character;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === '"') {
-        break;
-      } else {
-        value2 += character;
-      }
-    }
-    if (index >= source.length || value2 !== propertyName) {
-      index = Math.max(index + 1, stringStart + 1);
-      continue;
-    }
-    index += 1;
-    while (/\s/u.test(source[index] || "")) index += 1;
-    if (source[index] !== ":") continue;
-    index += 1;
-    while (/\s/u.test(source[index] || "")) index += 1;
-    if (source[index] !== "{") continue;
-    const objectStart = index;
-    let depth = 0;
-    let inString = false;
-    let objectEscaped = false;
-    for (; index < source.length; index += 1) {
-      const character = source[index];
-      if (inString) {
-        if (objectEscaped) objectEscaped = false;
-        else if (character === "\\") objectEscaped = true;
-        else if (character === '"') inString = false;
-        continue;
-      }
-      if (character === '"') inString = true;
-      else if (character === "{") depth += 1;
-      else if (character === "}") {
-        depth -= 1;
-        if (depth === 0) return source.slice(objectStart, index + 1);
-      }
-    }
-    return void 0;
-  }
-  return void 0;
-}
-function completedJsonObjectProperty(source, propertyName) {
-  const text8 = completedObjectText(source, propertyName);
-  if (text8 === void 0) return void 0;
-  try {
-    return JSON.parse(text8);
-  } catch {
-    return void 0;
-  }
 }
 
 // src/plugins/math-facts.ts
@@ -78262,11 +78431,16 @@ function parseModelJson(raw, label2) {
     );
   }
 }
-function errorFeedback(error) {
-  if (error instanceof LessonPlanError) {
-    return JSON.stringify({ code: error.code, path: error.path, message: error.message });
+function errorFeedback(error, widgets) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!widgets && /sandbox_widget|widget_state/iu.test(message)) {
+    const path2 = error instanceof LessonPlanError ? error.path.match(/^.*?\.moments\[\d+\]/u)?.[0] : void 0;
+    return JSON.stringify({ code: "LESSON_PLAN_UNKNOWN_FIELD", path: path2, message: "Unsupported field. Use only the fields offered." });
   }
-  return JSON.stringify({ code: "LESSON_PLAN_GENERATION", message: error instanceof Error ? error.message : String(error) });
+  if (error instanceof LessonPlanError) {
+    return JSON.stringify({ code: error.code, path: error.path.slice(0, 300), message: message.slice(0, 800) });
+  }
+  return JSON.stringify({ code: "LESSON_PLAN_GENERATION", message: message.slice(0, 800) });
 }
 function rejectionDetails(error) {
   if (error instanceof LessonPlanError) {
@@ -79732,6 +79906,17 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
   }
+  if (!widgets) {
+    candidate.moments.forEach((moment, index) => {
+      if (moment && typeof moment === "object" && ("sandbox_widget" in moment || "widget_state" in moment)) {
+        throw new LessonPlanError(
+          "LESSON_PLAN_UNKNOWN_FIELD",
+          `$lessonPlanModelSection.moments[${index}]`,
+          "Unsupported field. Use only the fields offered for this moment."
+        );
+      }
+    });
+  }
   if (candidate.card_activities !== void 0 && !Array.isArray(candidate.card_activities)) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.card_activities", "expected an array");
   }
@@ -79923,6 +80108,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       if (!momentKeys.has(key)) throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `${path2}.${key}`, "unknown field");
     }
     const ordered = [];
+    const presentations = [];
     for (const [collectionName, descriptor] of Object.entries(modelActionCollections)) {
       const collection = moment[collectionName] ?? [];
       if (!Array.isArray(collection)) {
@@ -79938,7 +80124,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           ...entry
         };
         if (entry.kind === "sandbox_widget" || entry.action === "widget_state") {
-          throw new LessonPlanError("LESSON_PLAN_SANDBOX_WIDGET", entryPath, "Widgets require their own moment fields when offered.");
+          throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", path2, "Unsupported field. Use only the fields offered for this moment.");
         }
         if (descriptor.action === "create" && "kind" in descriptor) {
           action = withProgramCreateDefaults(action, descriptor.kind);
@@ -79966,7 +80152,6 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
             cardRemovals.push({ kind: "number_interaction_removed", reason: "figure_numbers_unused", detail: `${entryPath}.content.numbers: the outline planned ${unused.map((number) => `n${number}`).join(", ")} for this ${created.capability}, and no part of it uses ${unused.length > 1 ? "them" : "it"}: no slider` });
           }
         }
-        const order = ordered.length + 1;
         if (collectionName === "visual_creates" && courseVisualsToCreate.length > 0) {
           const visualPosition = Number(action.course_visual);
           const declaration = courseVisuals[visualPosition - 1];
@@ -79985,19 +80170,18 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
           if (declaration.relation === "comparison") action.distinct_visual = true;
           delete action.course_visual;
         }
-        ordered.push({
-          order,
-          action: {
-            action: descriptor.action,
-            ...lowerModelActionReferences(
-              descriptor.action,
-              action,
-              momentIndex + 1,
-              outline.numbers?.length ?? 0,
-              (outline.numbers ?? []).map((number) => number.label ?? "")
-            )
-          }
-        });
+        const lowered = {
+          action: descriptor.action,
+          ...lowerModelActionReferences(
+            descriptor.action,
+            action,
+            momentIndex + 1,
+            outline.numbers?.length ?? 0,
+            (outline.numbers ?? []).map((number) => number.label ?? "")
+          )
+        };
+        if (descriptor.action === "create") ordered.push({ order: ordered.length + 1, action: lowered });
+        else presentations.push(lowered);
       });
     }
     for (const field of ["sandbox_widget", "widget_state"]) {
@@ -80010,6 +80194,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       const action = field === "sandbox_widget" ? { action: "create", kind: field, role: "main_visual", placement: { relation: "new_region" }, ...entry } : { action: field, ...entry };
       ordered.push({ order: ordered.length + 1, action });
     }
+    for (const action of presentations) ordered.push({ order: ordered.length + 1, action });
     for (const [position, revision] of programRevisions ?? []) {
       const declaration = courseVisuals[position - 1];
       if (revision.moment !== momentIndex + 1 || !declaration) continue;
@@ -80363,18 +80548,22 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   const localCounts = [];
   const localCapabilities = /* @__PURE__ */ new Map();
   const currentReusableTargets = /* @__PURE__ */ new Map();
-  const activeVisualReferences = () => courseVisuals.flatMap((visual) => {
-    if (!visual.use_sections.includes(expectedSection)) return [];
-    if (visual.create_section < expectedSection) {
-      return [{
-        source: "reusable",
-        section: visual.create_section,
-        item: visual.reusable_item
-      }];
-    }
-    const current2 = currentReusableTargets.get(visual.reusable_item)?.reference;
-    return current2 ? [structuredClone(current2)] : [];
-  });
+  let activeWidget;
+  const activeVisualReferences = () => [
+    ...activeWidget ? [activeWidget] : [],
+    ...courseVisuals.flatMap((visual) => {
+      if (!visual.use_sections.includes(expectedSection)) return [];
+      if (visual.create_section < expectedSection) {
+        return [{
+          source: "reusable",
+          section: visual.create_section,
+          item: visual.reusable_item
+        }];
+      }
+      const current2 = currentReusableTargets.get(visual.reusable_item)?.reference;
+      return current2 ? [structuredClone(current2)] : [];
+    })
+  ];
   moments.forEach((moment, momentIndex) => {
     const currentCounts = { local_board_item: 0, local_connection: 0, local_group: 0 };
     const existingLocal = (value3) => {
@@ -80479,7 +80668,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
             ...capability2 ? { capability: capability2 } : {}
           });
         }
-        if (capability2) {
+        if (action.kind === "sandbox_widget") activeWidget = latestBoardReference;
+        if (capability2 || action.kind === "sandbox_widget") {
           latestVisualReference = structuredClone(latestBoardReference);
           latestVisualCapability = capability2;
         }
@@ -80844,6 +81034,20 @@ function sectionIndexFromError(error, sectionCount) {
   const offset2 = Number(draftMatch?.[1] ?? planMatch?.[1]);
   return Number.isInteger(offset2) && offset2 >= 0 && offset2 < sectionCount ? offset2 + 1 : void 0;
 }
+function assembleGeneratedPlan(outline, drafts, options) {
+  try {
+    return assembleLessonPlan(outline, drafts, options);
+  } catch (error) {
+    if (!(error instanceof LessonPlanError)) throw error;
+    const match = /^\$lessonPlan\.sections\[(\d+)\]\.moments\[(\d+)\]\.actions\[(\d+)\]/u.exec(error.path);
+    if (!match) throw error;
+    const action = drafts[Number(match[1])]?.moments[Number(match[2])]?.actions[Number(match[3])];
+    const field = action?.action === "create" && action.kind === "sandbox_widget" ? action.kind : action?.action === "widget_state" ? action.action : void 0;
+    if (!field) throw error;
+    const path2 = error.path.replace(/\.actions\[\d+\]/u, `.${field}`);
+    throw new LessonPlanError(error.code, path2, error.message.slice(error.path.length + 2));
+  }
+}
 function compilePrefix(outline, drafts, options) {
   return compileAndValidateLessonPlan(prefixPlan(outline, drafts, options), {
     ...options,
@@ -80853,7 +81057,7 @@ function compilePrefix(outline, drafts, options) {
 }
 function prefixPlan(outline, drafts, options) {
   const normalized = prefixSections(outline, drafts, options);
-  return assembleLessonPlan(normalized.outline, normalized.drafts, options);
+  return assembleGeneratedPlan(normalized.outline, normalized.drafts, options);
 }
 function prefixSections(outline, drafts, options) {
   const sectionCount = drafts.length;
@@ -81129,6 +81333,9 @@ function lessonOffer(input) {
   }
   return ALL_CAPABILITY_NAMES.filter((name) => picked.includes(name));
 }
+function requiresAdmission(input) {
+  return input.camera_input === true || input.selection_input === true || input.input_modality === "voice" || input.input_modality === "text";
+}
 function firstRequestSchema(observeCamera, admissionInput, requestPartCount, offered, widgets) {
   return observeCamera ? buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered, widgets) : admissionInput ? buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount, offered, widgets) : buildLessonPlanBootstrapJsonSchema(requestPartCount, offered, widgets);
 }
@@ -81136,14 +81343,18 @@ function lessonPlanFirstRequestSchema(input) {
   if (locallyUnsupportedLessonRequest(input.learner_request, input.language)) return void 0;
   return firstRequestSchema(
     input.camera_input === true || input.selection_input === true,
-    input.input_modality === "voice" || input.input_modality === "text",
+    requiresAdmission(input),
     requestParts(input).length,
     lessonOffer(input),
     input.sandbox_widgets_enabled === true
   );
 }
 async function generateLessonPlanWithModel(model, input, options = {}) {
-  options = { ...options, compile: { ...options.compile, language: input.language ?? options.compile?.language } };
+  options = { ...options, compile: {
+    ...options.compile,
+    language: input.language ?? options.compile?.language,
+    sandbox_widgets_enabled: input.sandbox_widgets_enabled === true
+  } };
   const unsupportedResponse = locallyUnsupportedLessonRequest(input.learner_request, input.language);
   if (unsupportedResponse) {
     return {
@@ -81155,7 +81366,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   const maxAttempts = positiveInteger(options.max_attempts_per_part, 3, "max_attempts_per_part");
   let context = inputContext(input);
   const fixedRequestParts = requestParts(input);
-  const admissionInput = input.input_modality === "voice" || input.input_modality === "text";
+  const admissionInput = requiresAdmission(input);
   const offered = lessonOffer(input);
   const sectionPrompt = sectionSystemPrompt(offered);
   const lastSectionPrompt = sectionSystemPrompt(offered, true);
@@ -81569,7 +81780,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
               [...LESSON_PLAN_CAPABILITY_REGISTRY[capability2].number_inputs],
               recipeGuidance(capability2, offeredCapabilities())
             ]),
-            ...outlineError ? { previous_validation_error: errorFeedback(outlineError) } : {}
+            ...outlineError ? { previous_validation_error: errorFeedback(outlineError, input.sandbox_widgets_enabled === true) } : {}
           }),
           response_schema: observeCamera ? buildCameraLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered) : admissionInput ? buildLessonPlanAdmissionOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered) : buildLessonPlanOutlineJsonSchema(fixedRequestParts.length, [...excludedCapabilities], offered),
           ...observeCamera ? { include_camera_media: true } : {}
@@ -81997,7 +82208,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const still = (outline.course_visuals ?? []).some((visual) => recipeDeclares(visual.capability, "may_draw_without_numbers"));
     const components = (outline.course_visuals ?? []).some((visual) => isRouteBCapability(visual.capability));
     if (cards || still || components) try {
-      compiled2 = compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+      compiled2 = compileAndValidateLessonPlan(assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
     } catch {
       compiled2 = void 0;
     }
@@ -82037,13 +82248,15 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : void 0;
+    const retained = prior?.normalized.drafts.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "sandbox_widget").length ?? 0;
+    const atCapacity = retained >= SANDBOX_WIDGET_LIMITS.liveFrames;
     const responseSchema = buildLessonPlanSectionDraftJsonSchema(
       outline,
       section,
       allowedNumberIndexes,
       taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
       practiceCardPositionsForSection(outline, drafts, section),
-      input.sandbox_widgets_enabled === true
+      input.sandbox_widgets_enabled === true && !atCapacity
     );
     const widgets = input.sandbox_widgets_enabled === true && widgetOffered(responseSchema);
     const surface = mathSurfaceOffered(responseSchema);
@@ -82059,7 +82272,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
-        ].join("\n\n"), surface), widgets),
+        ].join("\n\n"), surface), widgets) + (atCapacity ? "\n\u672C\u8BFE\u7684\u81EA\u5B9A\u4E49\u4EA4\u4E92\u753B\u9762\u5DF2\u8FBE\u4E0A\u9650\u3002\u672C\u8282\u8BF7\u7528\u53EF\u7528\u7684\u539F\u751F\u7EC4\u4EF6\u6216\u666E\u901A\u677F\u4E66\u5361\u7247\u3002" : ""),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(
@@ -82075,7 +82288,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
-          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section)) } : {},
+          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section), widgets) } : {},
           ...surface.marks ? {
             earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
             next_handle: MATH_LINE_HANDLES[earlierLines.length] ?? null
@@ -82458,7 +82671,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
       const candidate = drafts.map((draft, index) => index === section - 1 ? { ...draft, student_activities: [...draft.student_activities ?? [], target] } : draft);
       try {
         const normalized = normalizeExecutableNumberInteractions(outline, candidate);
-        compileAndValidateLessonPlan(assembleLessonPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
+        compileAndValidateLessonPlan(assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile), { ...options.compile, construction_rules: "explicit-v1" });
         drafts[section - 1] = candidate[section - 1];
       } catch (error) {
         await options.on_program_adjustment?.({
@@ -82664,7 +82877,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
   for (let attempt = 1; attempt <= outline.sections.length * maxAttempts; attempt += 1) {
     try {
       const normalized = normalizeExecutableNumberInteractions(outline, drafts);
-      const plan = assembleLessonPlan(normalized.outline, normalized.drafts, options.compile);
+      const plan = assembleGeneratedPlan(normalized.outline, normalized.drafts, options.compile);
       compiled = compileAndValidateLessonPlan(plan, { ...options.compile, construction_rules: "explicit-v1" });
       compiledOutline = normalized.outline;
       compiledDrafts = normalized.drafts;

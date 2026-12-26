@@ -13,6 +13,7 @@ if (live && !process.env.VERTEX_SA_JSON) throw new Error("VERTEX_SA_JSON is requ
 
 const entry = `
   export * from "./src/lesson-plan-schema.ts";
+  export { vertexBootstrapSchema } from "./src/provider-schema-budget.ts";
   ${live ? 'export { createVertexClient, probeVertexSchema } from "./src/main.ts";' : ""}
 `;
 const bundle = await build({
@@ -188,7 +189,7 @@ const reusableBoardSection = api.buildLessonPlanSectionDraftJsonSchema({
   ],
 }, 2);
 function checkOffline(name, schema) {
-  const keywords = new Set(["properties", "required", "additionalProperties", "type", "items", "enum",
+  const keywords = new Set(["properties", "propertyOrdering", "required", "additionalProperties", "type", "items", "enum",
     "anyOf", "description", "minimum", "maximum", "nullable", "$defs", "$ref"]);
   const visit = (node, depth) => {
     assert.ok(depth <= 15, `${name}: excessive nesting or recursive reference`);
@@ -198,6 +199,7 @@ function checkOffline(name, schema) {
       return visit(schema.$defs[node.$ref.split("/").at(-1)], depth + 1);
     }
     if (node.type === "object") {
+      if (node.propertyOrdering) assert.deepEqual(node.propertyOrdering, Object.keys(node.properties), name);
       if (node.additionalProperties !== undefined) assert.equal(node.additionalProperties, false, name);
       for (const key of node.required ?? []) assert.ok(Object.hasOwn(node.properties, key), `${name}: unknown required field ${key}`);
       for (const field of Object.values(node.properties)) visit(field, depth + 1);
@@ -229,9 +231,19 @@ if (!live) {
       ["section", api.buildLessonPlanSectionDraftJsonSchema(unitCircleSectionOutline, 1, undefined, undefined, undefined, widgets)],
     ]) {
       assert.equal(JSON.stringify(schema).includes('"sandbox_widget":'), widgets, name);
-      cases.push([name + suffix, schema]);
+      cases.push([name + suffix, name === "section" ? schema : api.vertexBootstrapSchema(schema)]);
     }
   }
+  const figure = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, ["figure"], true);
+  assert.equal(api.widgetOffered(figure), false);
+  cases.push(["camera-figure-stream", api.vertexBootstrapSchema(figure)]);
+  const large = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, ["figure", "solid_3d", "function_plot"], true);
+  const compact = api.vertexBootstrapSchema(large);
+  assert.deepEqual(compact.properties.course.propertyOrdering, ["outline", "first_section"]);
+  const native = clone(compact);
+  removeKeywords(native, ["propertyOrdering"]);
+  assert.deepEqual(native, large);
+  cases.push(["camera-large-native-stream", compact]);
   for (const [name, schema] of cases) checkOffline(name, schema);
   console.log(`Offline Vertex schema contract passed (${cases.length} schemas)`);
   process.exit(0);
