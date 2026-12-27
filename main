@@ -22418,10 +22418,12 @@ var WIDGET_MARKUP = {
   html: "div span p h1 h2 h3 h4 ul ol li table thead tbody tr td th caption strong b em i small sub sup br hr main section header footer figure figcaption button input label select option output fieldset legend canvas".split(" "),
   svg: "svg g path line circle ellipse rect polygon polyline text tspan defs linearGradient radialGradient stop marker clipPath symbol use".split(" "),
   htmlAttrs: (common + " type value min max step checked disabled selected for width height colspan rowspan placeholder readonly").split(" "),
-  svgAttrs: (common + " xmlns xmlns:xlink viewBox preserveAspectRatio width height x y x1 x2 y1 y2 cx cy r rx ry dx dy d points fill fill-opacity fill-rule opacity stroke stroke-linecap stroke-linejoin stroke-width stroke-opacity stroke-dasharray stroke-dashoffset transform text-anchor font-size font-weight font-family dominant-baseline vector-effect pointer-events offset stop-color stop-opacity gradientUnits gradientTransform clip-path clip-rule marker-start marker-mid marker-end markerWidth markerHeight markerUnits orient refX refY href xlink:href").split(" "),
+  svgAttrs: (common + " xmlns xmlns:xlink viewBox preserveAspectRatio width height x y x1 x2 y1 y2 cx cy r rx ry dx dy d points fill fill-opacity fill-rule opacity visibility stroke stroke-linecap stroke-linejoin stroke-width stroke-opacity stroke-dasharray stroke-dashoffset transform text-anchor font-size font-weight font-family dominant-baseline vector-effect pointer-events offset stop-color stop-opacity gradientUnits gradientTransform clip-path clip-rule marker-start marker-mid marker-end markerWidth markerHeight markerUnits orient refX refY href xlink:href").split(" "),
   extra: /^(?:data|aria)-[a-z][a-z0-9_-]*$/u.source,
   fragment: /^#[a-zA-Z_][\w.-]*$/u.source,
   paint: /^url\(#[a-zA-Z_][\w.-]*\)$/u.source,
+  visibility: ["visible", "hidden", "collapse"],
+  protectedAttrs: ["href", "xlink:href", "xmlns", "xmlns:xlink"],
   inputTypes: ["range", "number", "text", "checkbox", "radio", "button"],
   events: /^(?:click|dblclick|contextmenu|input|change|message|load|resize|wheel|DOMContentLoaded|(?:pointer|mouse|touch|key)[a-z]+)$/u.source
 };
@@ -22515,11 +22517,19 @@ const attribute=(el,a,i)=>{
   if(typeof n!=="string"||i&&a[0]!=null&&!(a[0]===xlink&&n==="xlink:href"))no("attribute namespace");
   if(!includes(isSvg?policy.svgAttrs:policy.htmlAttrs,n)&&!test(extra,n))no("attribute");
   if(n==="style"||n==="xmlns"||n==="xmlns:xlink")no(n);
+  if(n==="visibility"&&!includes(policy.visibility,v))no("visibility");
   if(n==="type"&&el.localName==="input"&&!includes(policy.inputTypes,v))no("input type");
   if((n==="href"||n==="xlink:href")&&(el.localName!=="use"||!test(fragment,v)))no("address");
   if(test(/\\|\/\*|(?:url|image-set)\s*\(/i,v)&&!test(paint,v))no("paint");
   if(el instanceof Canvas&&(n==="width"||n==="height"))resize(el,n,v);
 };
+wrap(Element.prototype,"removeAttribute",(el,[n])=>{
+  writable(el);
+  const attrs=el.namespaceURI===svg?policy.svgAttrs:policy.htmlAttrs;
+  if(typeof n!=="string"||includes(policy.protectedAttrs,n)||(!includes(attrs,n)&&!test(extra,n)))no("attribute");
+  // Removing a canvas dimension would resize its bitmap outside the pixel budget.
+  if(el instanceof Canvas&&(n==="width"||n==="height"))no("canvas size");
+});
 wrap(Element.prototype,"setAttribute",(el,a)=>attribute(el,a,0));
 wrap(Element.prototype,"setAttributeNS",(el,a)=>attribute(el,a,1));
 wrap(EventTarget.prototype,"addEventListener",(_,a)=>{

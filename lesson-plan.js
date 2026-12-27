@@ -23620,10 +23620,12 @@ var WIDGET_MARKUP = {
   html: "div span p h1 h2 h3 h4 ul ol li table thead tbody tr td th caption strong b em i small sub sup br hr main section header footer figure figcaption button input label select option output fieldset legend canvas".split(" "),
   svg: "svg g path line circle ellipse rect polygon polyline text tspan defs linearGradient radialGradient stop marker clipPath symbol use".split(" "),
   htmlAttrs: (common + " type value min max step checked disabled selected for width height colspan rowspan placeholder readonly").split(" "),
-  svgAttrs: (common + " xmlns xmlns:xlink viewBox preserveAspectRatio width height x y x1 x2 y1 y2 cx cy r rx ry dx dy d points fill fill-opacity fill-rule opacity stroke stroke-linecap stroke-linejoin stroke-width stroke-opacity stroke-dasharray stroke-dashoffset transform text-anchor font-size font-weight font-family dominant-baseline vector-effect pointer-events offset stop-color stop-opacity gradientUnits gradientTransform clip-path clip-rule marker-start marker-mid marker-end markerWidth markerHeight markerUnits orient refX refY href xlink:href").split(" "),
+  svgAttrs: (common + " xmlns xmlns:xlink viewBox preserveAspectRatio width height x y x1 x2 y1 y2 cx cy r rx ry dx dy d points fill fill-opacity fill-rule opacity visibility stroke stroke-linecap stroke-linejoin stroke-width stroke-opacity stroke-dasharray stroke-dashoffset transform text-anchor font-size font-weight font-family dominant-baseline vector-effect pointer-events offset stop-color stop-opacity gradientUnits gradientTransform clip-path clip-rule marker-start marker-mid marker-end markerWidth markerHeight markerUnits orient refX refY href xlink:href").split(" "),
   extra: /^(?:data|aria)-[a-z][a-z0-9_-]*$/u.source,
   fragment: /^#[a-zA-Z_][\w.-]*$/u.source,
   paint: /^url\(#[a-zA-Z_][\w.-]*\)$/u.source,
+  visibility: ["visible", "hidden", "collapse"],
+  protectedAttrs: ["href", "xlink:href", "xmlns", "xmlns:xlink"],
   inputTypes: ["range", "number", "text", "checkbox", "radio", "button"],
   events: /^(?:click|dblclick|contextmenu|input|change|message|load|resize|wheel|DOMContentLoaded|(?:pointer|mouse|touch|key)[a-z]+)$/u.source
 };
@@ -23717,11 +23719,19 @@ const attribute=(el,a,i)=>{
   if(typeof n!=="string"||i&&a[0]!=null&&!(a[0]===xlink&&n==="xlink:href"))no("attribute namespace");
   if(!includes(isSvg?policy.svgAttrs:policy.htmlAttrs,n)&&!test(extra,n))no("attribute");
   if(n==="style"||n==="xmlns"||n==="xmlns:xlink")no(n);
+  if(n==="visibility"&&!includes(policy.visibility,v))no("visibility");
   if(n==="type"&&el.localName==="input"&&!includes(policy.inputTypes,v))no("input type");
   if((n==="href"||n==="xlink:href")&&(el.localName!=="use"||!test(fragment,v)))no("address");
   if(test(/\\|\/\*|(?:url|image-set)\s*\(/i,v)&&!test(paint,v))no("paint");
   if(el instanceof Canvas&&(n==="width"||n==="height"))resize(el,n,v);
 };
+wrap(Element.prototype,"removeAttribute",(el,[n])=>{
+  writable(el);
+  const attrs=el.namespaceURI===svg?policy.svgAttrs:policy.htmlAttrs;
+  if(typeof n!=="string"||includes(policy.protectedAttrs,n)||(!includes(attrs,n)&&!test(extra,n)))no("attribute");
+  // Removing a canvas dimension would resize its bitmap outside the pixel budget.
+  if(el instanceof Canvas&&(n==="width"||n==="height"))no("canvas size");
+});
 wrap(Element.prototype,"setAttribute",(el,a)=>attribute(el,a,0));
 wrap(Element.prototype,"setAttributeNS",(el,a)=>attribute(el,a,1));
 wrap(EventTarget.prototype,"addEventListener",(_,a)=>{
@@ -43177,7 +43187,7 @@ var HELD = /* @__PURE__ */ new Map([
 ]);
 var LISTENED = new RegExp(WIDGET_MARKUP.events, "u");
 var ITERATES = /* @__PURE__ */ new Set(["forEach", "map", "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "reduce", "reduceRight", "flatMap", "sort"]);
-var METHODS = new Set((MATH + " getElementById querySelector querySelectorAll createElement createElementNS addEventListener postMessage setAttribute setAttributeNS getAttribute append appendChild prepend replaceChildren remove contains toggle add get set has delete clear getBoundingClientRect preventDefault stopPropagation getContext beginPath closePath moveTo lineTo arc arcTo ellipse rect bezierCurveTo quadraticCurveTo fill stroke fillRect strokeRect clearRect fillText strokeText measureText save restore scale translate rotate transform setTransform resetTransform setLineDash keys values entries from isArray isFinite isNaN isInteger isSafeInteger parseInt parseFloat toFixed toPrecision toString at push pop shift unshift slice includes indexOf lastIndexOf join trim startsWith endsWith toUpperCase toLowerCase substring padStart padEnd repeat").split(" "));
+var METHODS = new Set((MATH + " getElementById querySelector querySelectorAll createElement createElementNS addEventListener postMessage setAttribute setAttributeNS removeAttribute getAttribute append appendChild prepend replaceChildren remove contains toggle add get set has delete clear getBoundingClientRect preventDefault stopPropagation getContext beginPath closePath moveTo lineTo arc arcTo ellipse rect bezierCurveTo quadraticCurveTo fill stroke fillRect strokeRect clearRect fillText strokeText measureText save restore scale translate rotate transform setTransform resetTransform setLineDash keys values entries from isArray isFinite isNaN isInteger isSafeInteger parseInt parseFloat toFixed toPrecision toString at push pop shift unshift slice includes indexOf lastIndexOf join trim startsWith endsWith toUpperCase toLowerCase substring padStart padEnd repeat").split(" "));
 var WRITABLE = new Set("textContent className value checked disabled hidden width height fillStyle strokeStyle lineWidth lineCap lineJoin globalAlpha font textAlign textBaseline".split(" "));
 var READABLE = new Set("type target currentTarget data state progress seq v length size id dataset body parent innerWidth innerHeight devicePixelRatio clientX clientY offsetX offsetY pointerId pointerType button buttons key code deltaX deltaY ctrlKey shiftKey altKey metaKey top bottom left right x y offsetWidth offsetHeight clientWidth clientHeight valueAsNumber PI E LN2 LN10 LOG2E LOG10E SQRT2 SQRT1_2".split(" "));
 var FLIP = /* @__PURE__ */ new Map([["<", ">"], ["<=", ">="], [">", "<"], [">=", "<="]]);
@@ -44129,6 +44139,11 @@ var ScriptCheck = class {
       else
         checkElement(tag, ns, (rule, message) => this.report(rule, message, node), true);
     }
+    if (name === "removeAttribute") {
+      if (!text8 || WIDGET_MARKUP.protectedAttrs.includes(text8) || !(WIDGET_MARKUP.htmlAttrs.includes(text8) || WIDGET_MARKUP.svgAttrs.includes(text8) || extra.test(text8))) {
+        this.report("markup", "Write out a removable attribute name", node);
+      }
+    }
     if ((name === "setAttribute" || name === "setAttributeNS") && callee.type === "MemberExpression") {
       const [key, value2] = name === "setAttribute" ? [text8, second] : [literalText(second), node.arguments[2]];
       if (!key || name === "setAttributeNS" && !(first?.value === null || text8 === XLINK_NS && key === "xlink:href")) {
@@ -44227,6 +44242,9 @@ function checkAttribute(name, value2, report, el) {
     report("script", "Listen with addEventListener");
   if (!allowed && !extra.test(name))
     report("markup", "Unsupported attribute " + name);
+  if (name === "visibility" && value2 !== void 0 && !WIDGET_MARKUP.visibility.includes(value2)) {
+    report("markup", "SVG visibility must be visible, hidden or collapse");
+  }
   if (name === "href" || name === "xlink:href") {
     if (el && el.tagName !== "use" || !value2 || !fragment.test(value2))
       report("url", "Only a local fragment on SVG use");
@@ -54064,7 +54082,7 @@ function validateWidget(content, path2) {
   const page2 = content;
   const problems = checkSandboxWidget(page2);
   if (problems.length) {
-    const details = problems.slice(0, 3).map(({ rule, line, message }) => `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`);
+    const details = [...new Set(problems.map(({ rule, line, message }) => `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`))].slice(0, 3);
     reject(`${path2}.html`, `Fix sandbox_widget or replace it with board notes. ${details.join(" / ")}`);
   }
   if (widgetGradesAnswers(page2.html)) {
@@ -78223,9 +78241,24 @@ var MATH_MARKS_LINE = "- math_marks \u5728\u9ED1\u677F\u4E0A\u7684\u4E00\u884C\u
 var MATH_LINKS_LINE = "- math_links \u7528\u4E00\u6761\u5F27\u7EBF\u8FDE\u8D77\u4E24\u884C\u516C\u5F0F\u91CC\u7684\u4E24\u6BB5\uFF1Afrom \u548C to \u7684\u5199\u6CD5\u540C math_marks\uFF0Clabel \u662F\u51E0\u4E2A\u5B57\u7684\u7B80\u77ED\u8BF4\u660E\u3002";
 var WIDGET_CHOICE = "\u539F\u751F\u516C\u5F0F\u3001\u6570\u8F74\u3001\u51FD\u6570\u56FE\u3001\u6570\u636E\u56FE\u3001\u5206\u6570\u6A21\u578B\u3001\u5341\u8FDB\u5236/\u4F4D\u503C\u8868\u3001\u5E38\u89C4\u51E0\u4F55\u56FE\u4F18\u5148\uFF0C\u66F4\u5FEB\u66F4\u5C0F\u66F4\u4E00\u81F4\u3002\u4EC5\u539F\u751F\u4E0D\u8DB3\u65F6\u7528 sandbox_widget \u6F14\u793A\u52FE\u80A1\u62FC\u56FE\u3001\u9762\u79EF\u5207\u79FB\u3001\u51F8\u900F\u955C\u5149\u8DEF\u3001\u7B80\u5355\u7535\u8DEF\u3001\u629B\u5C04\u6216\u76F8\u9047\u8FD0\u52A8\u7B49\u81EA\u5B9A\u4E49\u4EA4\u4E92\u3002";
 var WIDGET_GUIDANCE = [
+  "sandbox_widget.content.html \u53EA\u80FD\u5199 HTML \u7247\u6BB5\uFF1A<style>...</style><svg>...</svg><div>...</div><script>...</script>\u3002\u64AD\u653E\u5668\u63D0\u4F9B\u6587\u6863\u5916\u58F3\uFF0C\u7EDD\u4E0D\u80FD\u5199 <!DOCTYPE>\u3001<html>\u3001<head> \u6216 <body>\u3002",
   WIDGET_CHOICE,
   "\u6BCF\u8282\u81F3\u591A\u4E00\u4E2A\uFF0C\u76EE\u7684\u5199\u5165\u672C\u8282 purpose\uFF0C\u72EC\u7ACB\u4E8E course_visuals \u548C numbers\u3002\u9996\u6B21\u5728 moment.sandbox_widget.content \u5199 title\u3001html\u30012\u20135 \u4E2A states\uFF08name \u552F\u4E00\uFF0C\u5339\u914D [a-z][a-z0-9_]{0,31}\uFF1Bshows \u4E3A\u753B\u9762\u5931\u6548\u65F6\u4ECD\u80FD\u8BB2\u6E05\u7684\u4E00\u53E5\u8BDD\uFF0C\u4E0E\u6807\u9898\u5747\u5355\u884C\u226480\u5B57\uFF09\u3001\u521D\u59CB state\uFF0C\u7701\u7565 progress\u3002\u540E\u7EED moment.widget_state.state \u9009\u5DF2\u58F0\u660E\u540D\u5B57\uFF0Ctiming \u5BF9\u9F50\u65C1\u767D\u3002\u4EC5\u89C2\u5BDF\u63A2\u7D22\uFF0C\u7981\u51FA\u9898\u3001\u9A8C\u7B54\u6848\u3001\u8BC4\u5206\u3002",
-  "html \u53EA\u5199\u6B63\u6587\u7247\u6BB5\uFF0C\u624B\u673A/\u5E73\u677F/\u684C\u9762\u81EA\u9002\u5E94 SVG viewBox\uFF0C\u6ED1\u5757\u3001\u6309\u94AE\u6216\u62D6\u52A8\u6709\u6807\u7B7E\uFF0C\u65C1\u767D\u8BB2\u6E05\u53D8\u5316\u3002\u8FDC\u4F4E\u4E8E32768 UTF-8\u5B57\u8282\u3001512\u5143\u7D20\u300132\u76D1\u542C\u5668\u30016000 AST\u8282\u70B9\u3002\u7B80\u5355CSS\uFF0C\u65E0\u52A8\u753B/\u8FC7\u6E21\u3002\u7981\u5916\u94FE\u3001CDN\u3001\u8054\u7F51\u3001\u5B58\u50A8\u3001\u8BA1\u65F6\u5668\u3001\u968F\u673A\u3001\u9012\u5F52\uFF0C\u53EA\u7528\u77ED\u5B9A\u754C\u5FAA\u73AF\u3002\u4E00\u4E2A\u65E0\u5C5E\u6027<script>\uFF0C\u7528 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) \u6309\u767D\u677F\u8FDB\u5EA60\u20131\u91CD\u753B\u5404\u72B6\u6001\uFF0C\u6700\u540E parent.postMessage({type:'oll:ready',v:1},'*')\u3002"
+  "\u65C1\u767D\u7528\u300C\u8FD9\u4E2A\u4E92\u52A8\u56FE\u793A\u300D\u300C\u4E0A\u65B9\u6F14\u793A\u300D\uFF0C\u4E0D\u5047\u8BBE\u5DE6\u53F3\u5E03\u5C40\u3002\u7247\u6BB5\u8FDC\u4F4E\u4E8E32768 UTF-8\u5B57\u8282\u3001512\u5143\u7D20\u300132\u76D1\u542C\u5668\u30016000 AST\u8282\u70B9\u3002\u7981\u5916\u94FE\u3001CDN\u3001\u8054\u7F51\u3001\u5B58\u50A8\u3001\u8BA1\u65F6\u5668\u3001\u968F\u673A\u3001\u9012\u5F52\u3002",
+  "\u6309310px\u9AD8\u6392\u7248\uFF0C313px\u5185\u65E0\u88C1\u5207\u3002html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} \u5E95\u680F\u542B\u6807\u7B7E\u548C\u63A7\u4EF6\u226440px\u3002\u7981\u52A8\u753B\u3001\u8FC7\u6E21\u3001box-shadow\u3001filter\u3001drop-shadow\u3002",
+  "\u8BA1\u6570\u548C\u5E94\u7528\u9898\u4F18\u5148\u7528\u7B80\u6D01\u7684\u6241\u5E73\u51E0\u4F55\u6807\u8BB0\u3001\u5FBD\u7AE0\u6216\u5361\u7247\uFF0C\u914D\u6E05\u6670\u8BA1\u6570\u5668\uFF0C\u907F\u514D\u7528 SVG \u7C97\u7565\u624B\u7ED8\u52A8\u7269\u6216\u4EBA\u7269\u3002",
+  "\u9759\u6001\u5199\u597D<svg viewBox>\u5185\u5168\u90E8\u56FE\u5F62\u548C\u6807\u7B7E\u53CAid\uFF0C\u6309id\u53D6\u5143\u7D20\uFF0C\u7528\u5B57\u9762\u91CF\u5C5E\u6027\u540D\u548CtextContent\u66F4\u65B0\u3002\u7981\u7528\u52A8\u6001\u6807\u7B7E\u540DcreateElementNS(NS,tag)\u3002JS \u4E25\u7981\u8BBF\u95EE .style \u6216 .classList\u3002\u663E\u9690\u793A\u4F8B\uFF08\u524D\u4E24\u9879\u4E3ASVG\uFF0Chint\u4E3AHTML\uFF0Cshow\u4E3A\u5E03\u5C14\u503C\uFF09\uFF1A",
+  "label.setAttribute('visibility',show?'visible':'hidden'); point.setAttribute('opacity',show?1:0);",
+  "if(show) hint.removeAttribute('hidden'); else hint.setAttribute('hidden','');",
+  "SVG \u6807\u7B7E\u4E0E HTML \u8BFB\u6570\u5171\u7528\u540C\u4E00\u4E2A fmt(n)\uFF0C\u7CBE\u5EA6\u4E00\u81F4\uFF0C\u7981\u62FC\u6D6E\u70B9\u5C3E\u6570\uFF0C\u4F8B\u5982\uFF1A",
+  "function fmt(n){return String(Number(n.toFixed(2)))}",
+  "\u63A5\u8FD1\u6700\u4F18\u503C\u6216\u76F8\u7B49\u65F6\uFF0C\u6309\u663E\u793A\u7CBE\u5EA6\u6BD4\u8F83 Number(fmt(a)) \u548C Number(fmt(b))\uFF0C\u8BFB\u6570\u76F8\u540C\u5C31\u5438\u9644\u5230\u7B49\u503C\uFF0C\u4E0D\u80FD\u663E\u793A 11.18 > 11.18\u3002",
+  "\u56FE\u5F62\u94FA\u6EE1 SVG viewBox\uFF0C\u56DB\u5468\u5747\u8861\u7559\u767D\u3002\u6ED1\u52A8\u6216\u62D6\u52A8\u5168\u7A0B\uFF08\u542B\u4E24\u7AEF\u548C\u6781\u503C\uFF09\u9519\u5F00\u6807\u6CE8\uFF0C\u907F\u5F00\u7EBF\u3001\u70B9\u3001\u5750\u6807\u8F74\u548C\u76F8\u90BB\u6807\u7B7E\uFF1B\u533A\u57DF\u8FC7\u7A84\u6216\u4E3A\u7A7A\u65F6\u79FB\u51FA\u6216\u9690\u85CF\u6807\u7B7E\u3002",
+  "canvas \u5BBD\u3001\u9AD8\u5404\u22642048px\u3002\u7528\u5B57\u9762\u91CF\u952E\uFF0C\u907F\u514D\u65E0\u754C\u7684 obj[key] \u52A8\u6001\u7D22\u5F15\u548C .map() \u56DE\u8C03\u3002\u53D8\u91CF\u53EA\u7528let/const\uFF0C\u5FAA\u73AF\u4F18\u5148\u7528 for (let i = 0; i < N; i++)\uFF08N\u4E3A\u5C0F\u5E38\u6570\uFF09\u3002\u7981var\u3001while\u3001for...in\u3001.call()\u3001.apply()\u3001setPointerCapture\u3002\u62D6\u52A8\u793A\u4F8B\uFF08move\u63A5\u6536\u6A2A\u5411\u6BD4\u4F8B\uFF09\uFF1A",
+  "let drag=false; svg.addEventListener('pointerdown',()=>{drag=true});",
+  "window.addEventListener('pointermove',e=>{if(drag){const r=svg.getBoundingClientRect();move((e.clientX-r.left)/r.width)}});",
+  "const stop=()=>{drag=false}; window.addEventListener('pointerup',stop); window.addEventListener('pointercancel',stop);",
+  "\u4EC5\u4E00\u4E2A\u65E0\u5C5E\u6027<script>\uFF0C\u7528 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) \u6309\u767D\u677F\u8FDB\u5EA60\u20131\u91CD\u753B\u5404\u72B6\u6001\uFF0C\u6700\u540E parent.postMessage({type:'oll:ready',v:1},'*')\u3002"
 ].join("\n");
 function withWidgetGuidance(prompt, enabled, outlineOnly = false) {
   if (!enabled) return prompt;

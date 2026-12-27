@@ -1112,8 +1112,9 @@ function validateWidget(content: JsonObject, path: string): void {
   const page = content as unknown as LessonPlanWidgetContent;
   const problems = checkSandboxWidget(page);
   if (problems.length) {
-    const details = problems.slice(0, 3).map(({ rule, line, message }) =>
-      `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`);
+    // Repeated calls to one unsupported method should not crowd out other fixes.
+    const details = [...new Set(problems.map(({ rule, line, message }) =>
+      `${rule}${line ? " line " + line : ""}: ${message.slice(0, 120)}`))].slice(0, 3);
     reject(`${path}.html`, `Fix sandbox_widget or replace it with board notes. ${details.join(" / ")}`);
   }
   if (widgetGradesAnswers(page.html)) {

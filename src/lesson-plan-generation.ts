@@ -224,9 +224,24 @@ const MATH_LINKS_LINE = "- math_links 用一条弧线连起两行公式里的两
 const WIDGET_CHOICE =
   "原生公式、数轴、函数图、数据图、分数模型、十进制/位值表、常规几何图优先，更快更小更一致。仅原生不足时用 sandbox_widget 演示勾股拼图、面积切移、凸透镜光路、简单电路、抛射或相遇运动等自定义交互。";
 const WIDGET_GUIDANCE = [
+  "sandbox_widget.content.html 只能写 HTML 片段：<style>...</style><svg>...</svg><div>...</div><script>...</script>。播放器提供文档外壳，绝不能写 <!DOCTYPE>、<html>、<head> 或 <body>。",
   WIDGET_CHOICE,
   "每节至多一个，目的写入本节 purpose，独立于 course_visuals 和 numbers。首次在 moment.sandbox_widget.content 写 title、html、2–5 个 states（name 唯一，匹配 [a-z][a-z0-9_]{0,31}；shows 为画面失效时仍能讲清的一句话，与标题均单行≤80字）、初始 state，省略 progress。后续 moment.widget_state.state 选已声明名字，timing 对齐旁白。仅观察探索，禁出题、验答案、评分。",
-  "html 只写正文片段，手机/平板/桌面自适应 SVG viewBox，滑块、按钮或拖动有标签，旁白讲清变化。远低于32768 UTF-8字节、512元素、32监听器、6000 AST节点。简单CSS，无动画/过渡。禁外链、CDN、联网、存储、计时器、随机、递归，只用短定界循环。一个无属性<script>，用 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) 按白板进度0–1重画各状态，最后 parent.postMessage({type:'oll:ready',v:1},'*')。",
+  "旁白用「这个互动图示」「上方演示」，不假设左右布局。片段远低于32768 UTF-8字节、512元素、32监听器、6000 AST节点。禁外链、CDN、联网、存储、计时器、随机、递归。",
+  "按310px高排版，313px内无裁切。html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} 底栏含标签和控件≤40px。禁动画、过渡、box-shadow、filter、drop-shadow。",
+  "计数和应用题优先用简洁的扁平几何标记、徽章或卡片，配清晰计数器，避免用 SVG 粗略手绘动物或人物。",
+  "静态写好<svg viewBox>内全部图形和标签及id，按id取元素，用字面量属性名和textContent更新。禁用动态标签名createElementNS(NS,tag)。JS 严禁访问 .style 或 .classList。显隐示例（前两项为SVG，hint为HTML，show为布尔值）：",
+  "label.setAttribute('visibility',show?'visible':'hidden'); point.setAttribute('opacity',show?1:0);",
+  "if(show) hint.removeAttribute('hidden'); else hint.setAttribute('hidden','');",
+  "SVG 标签与 HTML 读数共用同一个 fmt(n)，精度一致，禁拼浮点尾数，例如：",
+  "function fmt(n){return String(Number(n.toFixed(2)))}",
+  "接近最优值或相等时，按显示精度比较 Number(fmt(a)) 和 Number(fmt(b))，读数相同就吸附到等值，不能显示 11.18 > 11.18。",
+  "图形铺满 SVG viewBox，四周均衡留白。滑动或拖动全程（含两端和极值）错开标注，避开线、点、坐标轴和相邻标签；区域过窄或为空时移出或隐藏标签。",
+  "canvas 宽、高各≤2048px。用字面量键，避免无界的 obj[key] 动态索引和 .map() 回调。变量只用let/const，循环优先用 for (let i = 0; i < N; i++)（N为小常数）。禁var、while、for...in、.call()、.apply()、setPointerCapture。拖动示例（move接收横向比例）：",
+  "let drag=false; svg.addEventListener('pointerdown',()=>{drag=true});",
+  "window.addEventListener('pointermove',e=>{if(drag){const r=svg.getBoundingClientRect();move((e.clientX-r.left)/r.width)}});",
+  "const stop=()=>{drag=false}; window.addEventListener('pointerup',stop); window.addEventListener('pointercancel',stop);",
+  "仅一个无属性<script>，用 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) 按白板进度0–1重画各状态，最后 parent.postMessage({type:'oll:ready',v:1},'*')。",
 ].join("\n");
 
 function withWidgetGuidance(prompt: string, enabled: boolean, outlineOnly = false): string {

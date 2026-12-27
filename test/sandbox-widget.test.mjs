@@ -152,6 +152,87 @@ test("projectile motion accepts initial progress and an ungraded reflection", ()
   verifyLesson(lesson, motion);
 });
 
+test("the opt-in prompt examples form a checker-compatible interactive fragment", async () => {
+  let prompt;
+  await generateLessonPlanWithModel(async request => {
+    prompt = request.system_prompt;
+    return JSON.stringify({ outline, first_section: section(area) });
+  }, input);
+  for (const hint of ["这个互动图示", "310px", "min-height:0", "≤40px", "box-shadow", "drop-shadow",
+    "扁平几何", "计数器", "均衡留白", "相邻标签", "Number(fmt(a))", "读数相同就吸附到等值",
+    "宽、高各≤2048px", "字面量键", "obj[key]", ".map()", "setAttribute", "createElementNS", "toFixed(2)", "for (let i = 0;", "for...in", "setPointerCapture", ".apply()"]) {
+    assert.ok(prompt.includes(hint), hint);
+  }
+  assert.match(prompt, /content\.html 只能写 HTML 片段.*绝不能写 <!DOCTYPE>、<html>、<head> 或 <body>/u);
+  assert.match(prompt, /JS 严禁访问 \.style 或 \.classList/u);
+  assert.doesNotMatch(prompt, /(?:style|classList)\s*\.|\.setPointerCapture\s*\(/u);
+
+  // Run the actual examples supplied to the model, including the player handshake.
+  const lines = prompt.split("\n");
+  const example = prefix => {
+    const line = lines.find(line => line.startsWith(prefix));
+    assert.ok(line, prefix);
+    return line;
+  };
+  const css = prompt.match(/html,body\{[^}]+\}svg\{[^}]+\}/u)[0];
+  const listener = prompt.match(/addEventListener\('message'.*?\}\)/u)[0];
+  const ready = prompt.match(/parent\.postMessage\(.*?\)/u)[0];
+  const html = `<style>${css}</style>
+    <svg id="scene" viewBox="0 0 100 80">
+      <text id="tick0" y="70"/><text id="tick1" x="45" y="70"/><text id="tick2" x="75" y="70"/>
+      <circle id="point" cy="40" r="3"/><text id="label" y="25"/>
+    </svg>
+    <div><label>Slide <input id="shift" type="range" min="0" max="100"/></label>
+      <span id="value"></span><span id="hint">Moving</span></div>
+    <script>
+    const svg = document.getElementById('scene');
+    const point = document.getElementById('point');
+    const label = document.getElementById('label');
+    const hint = document.getElementById('hint');
+    const shift = document.getElementById('shift');
+    ${example("function fmt(n)")}
+    const ticks = [0, 50, 100];
+    for (let i = 0; i < 3; i++) {
+      document.getElementById('tick' + i).textContent = fmt(ticks[i]);
+    }
+    function move(t) {
+      const x = Math.max(0, Math.min(100, t * 100));
+      const show = x > 0;
+      ${example("label.setAttribute('visibility'")}
+      ${example("if(show) hint.removeAttribute('hidden')")}
+      point.setAttribute('cx', x);
+      label.setAttribute('x', Math.min(x, 75));
+      for (const el of [label, document.getElementById('value')]) el.textContent = fmt(x);
+      shift.value = String(x);
+    }
+    function draw(state, progress) { move(state === 'slide' ? progress : 0); }
+    shift.addEventListener('input', () => move(Number(shift.value) / 100));
+    ${example("let drag=")}
+    ${example("window.addEventListener('pointermove'")}
+    ${example("const stop=")}
+    ${listener};
+    ${ready};
+    </script>`;
+  assert.deepEqual(checkSandboxWidget({ ...area, html }), []);
+  compileAndValidateLessonPlan(plan({ ...area, html }), enabled);
+});
+
+test("the player supplies the document shell and blocks script access to CSS", () => {
+  const wrapped = `<!DOCTYPE html><html><head></head><body>${area.html}</body></html>`;
+  const issues = checkSandboxWidget({ ...area, html: wrapped });
+  for (const tag of ["html", "head", "body"]) {
+    assert.ok(issues.some(issue => issue.rule === "markup" && issue.message === "The player supplies " + tag), tag);
+  }
+  for (const [property, code] of [
+    ["style", "shift.style.display = 'none';"],
+    ["classList", "shift.classList.toggle('hidden');"],
+  ]) {
+    const html = area.html.replace("<script>", "<script>" + code);
+    const issues = checkSandboxWidget({ ...area, html });
+    assert.ok(issues.some(issue => issue.rule === "script" && issue.message === "Restricted property " + property), property);
+  }
+});
+
 test("page checks reject unsafe or unbounded source without running scripts", () => {
   const script = (code) => area.html.replace("<script>", "<script>" + code);
   for (const [html, error] of [
@@ -163,6 +244,8 @@ test("page checks reject unsafe or unbounded source without running scripts", ()
     [script("const broken = ;"), /script line .*ECMAScript/],
     [script("setInterval(draw, 20);"), /clock|setInterval/],
     [script("while(true){}"), /loop/],
+    [script("shift.setPointerCapture(1);"), /setPointerCapture/],
+    [script("shift.removeAttribute('onclick');"), /attribute/],
     ["界".repeat(11000), /32768/],
     [script(" ".repeat(32769)), /32768/],
     [script("1;".repeat(6100)), /script|work/],
