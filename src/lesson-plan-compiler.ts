@@ -449,6 +449,7 @@ function compilePlainContent(
   // spacing-only array column separators, else written as plain text, recorded (`settleBoardMath`, `settleInlineMath`).
   const inline = (value: string, at: string) => { const settled = settleInlineMath(value, at); settled.adjustments.forEach(adjust); return settled.value; };
   const cell = (value: string | number, at: string) => (typeof value === "string" ? inline(value, at) : value);
+  if (kind === "sandbox_widget") return structuredClone(content) as Record<string, unknown>;
   if (kind === "text" || kind === "shape") return { text: inline((content as { text: string }).text, `${path}.text`) };
   if (kind === "math") {
     const settled = settleBoardMath((content as { latex: string }).latex, `${path}.latex`);
@@ -803,6 +804,7 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     const sectionIndex = sectionOffset + 1;
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     const beats: AuthoringLesson["steps"][number]["beats"] = [];
+    let widgetAlias: string | undefined;
     section.moments.forEach((moment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${sectionPath}.moments[${momentOffset}]`;
@@ -1006,8 +1008,16 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
               place: placement,
               ...actionWhen(item.timing),
             });
+            if (item.kind === "sandbox_widget") widgetAlias = alias;
             wholeTargets.set(alias, alias);
           }
+        } else if (item.action === "widget_state") {
+          if (!widgetAlias) fail("LESSON_PLAN_SANDBOX_WIDGET", actionPath, "Write sandbox_widget before widget_state.");
+          actions.push({
+            do: "set", target: `${widgetAlias}.state`, value: item.state,
+            ...(item.duration_intent ? { duration_intent: item.duration_intent } : {}),
+            ...actionWhen(item.timing),
+          });
         } else if (item.action === "revise") {
           const target = reference(`${actionPath}.reference`);
           if (item.kind === "visual" || (item.content as LessonPlanVisualContent).capability) {
@@ -1687,8 +1697,32 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
   // works it, or the learner has a control on it. A later part may add a variable, never drop or change one (the web
   // runtime's lessonOpenCanExtend): Learn rebuilds its runtime when lesson.open changes, and the class started over
   // when a card first drawn in section 2 read, unbound, numbers section 1's part had declared for nothing (2026-11-27).
-  const used = new Set([...JSON.stringify({ steps: steps.map((step) => step.beats.map(({ actions, start }) => ({ actions, start }))), tasks })
-    .matchAll(/\bnumber_(\d{2,})\b/gu)].map((match) => Number(match[1])));
+  const used = new Set<number>();
+  const use = (expression: unknown) => {
+    if (typeof expression !== "string") return;
+    for (const match of expression.matchAll(/\bnumber_(\d{2,})\b/gu)) used.add(Number(match[1]));
+  };
+  // Only OLL expressions and variable references bind a lesson number. In particular,
+  // page source, board text and literal set values (including state names) are opaque.
+  const readBindings = (content: unknown): void => {
+    if (!content || typeof content !== "object") return;
+    for (const [key, value] of Object.entries(content)) {
+      if (key === "expression" || key === "variable") use(value);
+      else readBindings(value);
+    }
+  };
+  for (const step of steps) for (const beat of step.beats) {
+    beat.start?.variables?.forEach(use);
+    for (const action of beat.actions) {
+      if (action.do === "animate") use(action.variable);
+      if ((action.do === "write" && action.kind !== "sandbox_widget") || action.do === "revise") readBindings(action.content);
+    }
+  }
+  for (const task of tasks) {
+    task.start?.variables?.forEach(use);
+    for (const operation of task.allowed_operations) if (operation.kind === "variable_change") use(operation.variable);
+    if (task.completion.kind === "expression_target") use(task.completion.expression);
+  }
   const declared = (index: number) => !unboundNumbers.has(index)
     && (used.has(index) || plan.numbers?.[index - 1]?.student_control !== undefined);
   // Numbers the lesson planned that nothing in the finished lesson uses have no slider. Recorded once for the lesson,

@@ -1,3 +1,4 @@
+import { withJsonPropertyOrdering } from "./json-stream.js";
 import {
   ALL_CAPABILITY_NAMES,
   LEGACY_CAPABILITY_NAMES,
@@ -17,35 +18,8 @@ import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, 
 import { LESSON_NUMBER_NAME_MARK } from "./schema-marks.js";
 import { MATH_LINE_HANDLES } from "./math-annotations.js";
 
-export type LessonPlanJsonSchema = Record<string, unknown>;
-
-/**
- * Gemini's structured-output budget (gemini-3.6-flash through the Gemini API, probed 2026-11-28 through Coach's own
- * provider code): a response schema past it is refused with HTTP 400 "The specified schema produces a constraint that
- * has too many states for serving". What counts is the schema's text with every `$ref` written out where it is used
- * (`inlinedSchemaBytes`): on the admission bootstrap, last accepted 14,249 B, first rejected 14,333 B. Neither the raw
- * size nor the property count separates them: a schema with its place enum moved into `$defs` and used more often was
- * refused below an accepted raw size, and one with the same 145 properties and shorter names was accepted. The budget
- * keeps a margin below the last accepted size. The first request, which carries every offered recipe, is kept within
- * it (`withinProviderBudget`); the guard in test/provider-schema-budget.test.mjs checks the first request and the
- * outline under every combination of the trial recipes, and a later section drawing one picture of each recipe. The
- * longer-term fix is to send each request only the components it can use (owner, 2026-11-24).
- */
-export const PROVIDER_SCHEMA_BUDGET_BYTES = 14_000;
-// A schema padded to 14,015 B was accepted (2026-11-28), so the budget itself is within what the provider takes.
-
-/** A schema's size as the provider counts it: minified JSON with every `$ref` written out where it is used. */
-export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
-  const definitions = (schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {}) as Record<string, unknown>;
-  const expand = (value: unknown, depth: number): unknown => {
-    if (Array.isArray(value)) return value.map((item) => expand(item, depth));
-    if (!value || typeof value !== "object") return value;
-    const record = value as Record<string, unknown>;
-    if (typeof record.$ref === "string" && depth < 32) return expand(definitions[record.$ref.split("/").at(-1)!], depth + 1);
-    return Object.fromEntries(Object.entries(record).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
-  };
-  return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
-}
+import { inlinedSchemaBytes, PROVIDER_SCHEMA_BUDGET_BYTES, type LessonPlanJsonSchema } from "./provider-schema-budget.js";
+export { inlinedSchemaBytes, PROVIDER_SCHEMA_BUDGET_BYTES, type LessonPlanJsonSchema };
 
 const capabilityNames = ALL_CAPABILITY_NAMES;
 /** A request's offer when none is given: the legacy catalog (Phase 2A: a request offers one family). */
@@ -441,6 +415,52 @@ function modelAction(
 /** What a request offers of Living Math lite (OLL 0046): `continues` on a math create; marks and links (section 2 on). */
 interface MathSurface { continues: boolean; marks: boolean }
 const NO_MATH_SURFACE: MathSurface = { continues: false, marks: false };
+
+/** Section-local exploration only. The player drives progress and Coach owns the alias. */
+function widgetFields() {
+  const timing = { enum: timingNames };
+  return {
+    sandbox_widget: object({
+      timing,
+      content: object({
+        title: string(), html: string(),
+        states: { type: "array", items: object({ name: string(), shows: string() }, ["name", "shows"]) },
+        state: string(), progress: { type: "number" },
+      }, ["title", "html", "states", "state"]),
+    }, ["content"]),
+    widget_state: object({
+      timing, state: string(), duration_intent: { enum: ["brief", "normal", "extended"] },
+    }, ["state"]),
+  };
+}
+
+function momentFields(schema: LessonPlanJsonSchema): Record<string, unknown> {
+  const properties = schema.properties as Record<string, LessonPlanJsonSchema>;
+  const course = properties.course?.properties as Record<string, LessonPlanJsonSchema> | undefined;
+  const section = course?.first_section ?? properties.first_section ?? schema;
+  const moments = (section.properties as Record<string, LessonPlanJsonSchema>).moments;
+  return (moments.items as LessonPlanJsonSchema).properties as Record<string, unknown>;
+}
+
+export function widgetOffered(schema: LessonPlanJsonSchema): boolean {
+  return Object.hasOwn(momentFields(schema), "sandbox_widget");
+}
+
+// Give native features priority. Never relax a native field to fit a widget.
+function offerWidget(schema: LessonPlanJsonSchema, enabled: boolean, streamingBootstrap = false): LessonPlanJsonSchema {
+  if (!enabled) return schema;
+  const candidate = structuredClone(schema);
+  Object.assign(momentFields(candidate), widgetFields());
+  const compatible = vertexCompatible(candidate);
+  // A bootstrap can be routed to Vertex, including as a fallback. Measure its
+  // wire form without sending Vertex-only keywords to other providers.
+  const outgoing = streamingBootstrap ? withJsonPropertyOrdering(compatible) as LessonPlanJsonSchema : compatible;
+  return inlinedSchemaBytes(outgoing) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
+}
+
+export function coerceWidgetCreate(value: unknown, path: string): unknown {
+  return coerceModelNumbers(value, widgetFields().sandbox_widget, path);
+}
 
 /** A moment's marks and links on math lines named by handle (`MATH_LINE_HANDLES`, or "last"). */
 function mathMarkCollections(): Record<string, LessonPlanJsonSchema> {
@@ -893,23 +913,23 @@ function firstRequestContinues(build: (surface: MathSurface, extras: FirstReques
  * broad provider schema. After the response arrives, the program validates
  * the outline first and narrows the section against that accepted outline.
  */
-export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     return withinProviderBudget(vertexCompatible(object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
     }, ["outline", "first_section"])));
-  });
+  }), sandboxWidgets, true);
 }
 
-export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
@@ -920,14 +940,14 @@ export function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0
       learner_response: string(480),
       course,
     }, ["disposition", "learner_response", "course"])));
-  });
+  }), sandboxWidgets, true);
 }
 
-export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer): LessonPlanJsonSchema {
+export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered: readonly LessonPlanCapability[] = defaultOffer, sandboxWidgets = false): LessonPlanJsonSchema {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues((surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, undefined, undefined, undefined, surface, extras.thinking),
@@ -943,7 +963,7 @@ export function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCou
       }, ["readability", "observed_content", "uncertainties"]),
       course,
     }, ["disposition", "learner_response", "image_observation", "course"])));
-  });
+  }), sandboxWidgets, true);
 }
 
 /**
@@ -1233,6 +1253,7 @@ export function buildLessonPlanSectionDraftJsonSchema(
   taskNumberIndexes?: number[],
   /** The cards a card practice may name (`card_activities`); the outline's practice cards when not given. */
   cardPositions?: number[],
+  sandboxWidgets = false,
 ): LessonPlanJsonSchema {
   // A dragged point's slider is a lesson number by name, n1 to nN: what the lowering takes (lowerPoints), whichever
   // section moves it.
@@ -1251,7 +1272,8 @@ export function buildLessonPlanSectionDraftJsonSchema(
   // schema stays within the budget, the point choice first (a correctness input; marks are optional): point choice
   // with them, point choice alone, them alone, plain.
   const on = build({ continues: true, marks: sectionIndex >= 2 }), off = build(NO_MATH_SURFACE);
-  return [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
+  const schema = [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
+  return offerWidget(schema, sandboxWidgets);
 }
 
 function lessonPlanSectionDraftShapeJsonSchema(

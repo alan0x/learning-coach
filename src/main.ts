@@ -40,10 +40,8 @@ export { PHASE3_HELIUM_MODEL, PHASE3_TEACHING_PARAGRAPH, presetSystemTexts, pres
 export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
-import {
-  completedJsonObjectProperty,
-  withJsonPropertyOrdering,
-} from "./json-stream.js";
+import { completedJsonObjectProperty } from "./json-stream.js";
+import { inlinedSchemaBytes, vertexBootstrapSchema } from "./provider-schema-budget.js";
 
 const TOOL_NAME = "oll_generate_lesson";
 import {
@@ -95,6 +93,7 @@ interface ToolInput {
   plugin_signal?: PluginSignal;
   /** The host selector's score for each component (owner, 2026-11-28); the lesson is offered only the picked ones. */
   component_scores?: ComponentScores;
+  sandbox_widgets_enabled?: boolean;
   /** Why the host has no scores (owner, 2026-11-28): the lesson is offered no component. */
   component_scores_unavailable?: ComponentScoresUnavailable;
 }
@@ -501,6 +500,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     "plugin_confidence",
     "plugin_source",
     "component_scores",
+    "sandbox_widgets_enabled",
     "component_scores_unavailable",
   ]);
   for (const field of Object.keys(input)) {
@@ -557,6 +557,9 @@ function parseCompleteLessonInput(raw: string): ToolInput {
     if (error instanceof PluginSignalError) throw new ToolExecutionError(error.code, error.message);
     throw error;
   }
+  if (input.sandbox_widgets_enabled !== undefined && typeof input.sandbox_widgets_enabled !== "boolean") {
+    throw new ToolExecutionError("LESSON_INPUT_INVALID", "sandbox_widgets_enabled must be a boolean");
+  }
   let componentScores: ComponentScores | undefined;
   let componentScoresUnavailable: ComponentScoresUnavailable | undefined;
   try {
@@ -600,6 +603,7 @@ function parseCompleteLessonInput(raw: string): ToolInput {
       ? { client_timing: parseClientTiming(input.client_timing) }
       : {}),
     ...(pluginSignal ? { plugin_signal: pluginSignal } : {}),
+    ...(input.sandbox_widgets_enabled === true ? { sandbox_widgets_enabled: true } : {}),
     ...(componentScores ? { component_scores: componentScores } : {}),
     ...(componentScoresUnavailable ? { component_scores_unavailable: componentScoresUnavailable } : {}),
   };
@@ -1876,7 +1880,7 @@ async function callStreamingBootstrapModel(
   const orderedRequest = request.responseSchema
     ? {
         ...request,
-        responseSchema: withJsonPropertyOrdering(request.responseSchema) as JsonSchema,
+        responseSchema: vertexBootstrapSchema(request.responseSchema),
       }
     : request;
   const requestBody = structuredModelRequestBody(client, orderedRequest, thinkingLevel);
@@ -3399,7 +3403,7 @@ async function main(): Promise<void> {
       });
     };
     {
-      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, inlinedSchemaBytes, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
+      const { generateLessonPlanWithModel, INSTALLED_PLUGINS, componentScopeFor, lessonPlanFirstRequestSchema } = await import("./lesson-plan.js");
       // Shadow mode (subject plan P2): record the host's subject signal and what a
       // scoped request would have contained; the request itself stays broad.
       let pluginSignal: PluginSignal | undefined;
@@ -3433,6 +3437,7 @@ async function main(): Promise<void> {
         input_modality: input.input_modality,
         camera_input: input.request_source === "current_image",
         selection_input: input.request_source === "ink_selection",
+        sandbox_widgets_enabled: input.sandbox_widgets_enabled,
         offered_recipes: componentScope.picked.map(({ component }) => component),
       };
       stageLog({
@@ -3445,7 +3450,8 @@ async function main(): Promise<void> {
         // answered without a call).
         ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
-          return { component_scope: { ...componentScope, ...(schema ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(schema) } : {}) } };
+          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema) : schema;
+          return { component_scope: { ...componentScope, ...(outgoing ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(outgoing) } : {}) } };
         })(),
       });
       const generatedLessonPlan = await generateLessonPlanWithModel(

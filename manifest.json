@@ -90,6 +90,10 @@
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
           },
+          "sandbox_widgets_enabled": {
+            "type": "boolean",
+            "description": "Set true only when the host enables sandbox widgets on player 0.33.0 or later. Omit to keep widget authoring off."
+          },
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -737,6 +741,10 @@
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
           },
+          "sandbox_widgets_enabled": {
+            "type": "boolean",
+            "description": "Set true only when the host enables sandbox widgets on player 0.33.0 or later. Omit to keep widget authoring off."
+          },
           "component_scores": {
             "type": "object",
             "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -822,6 +830,10 @@
             "type": "string",
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
+          },
+          "sandbox_widgets_enabled": {
+            "type": "boolean",
+            "description": "Set true only when the host enables sandbox widgets on player 0.33.0 or later. Omit to keep widget authoring off."
           },
           "component_scores": {
             "type": "object",
@@ -910,6 +922,10 @@
             "type": "string",
             "enum": ["jev", "context", "none"],
             "description": "Where the plugin selection came from: Jev, the host's context (board, Studio or CoursePack), or none."
+          },
+          "sandbox_widgets_enabled": {
+            "type": "boolean",
+            "description": "Set true only when the host enables sandbox widgets on player 0.33.0 or later. Omit to keep widget authoring off."
           },
           "component_scores": {
             "type": "object",

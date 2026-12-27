@@ -443,7 +443,7 @@
         "do": {"enum": ["write", "revise", "emphasize", "connect", "group", "focus", "point", "expression", "animate", "hide", "view", "tap", "set", "mark", "link"]},
         "when": {"enum": ["before_speech", "during_speech", "after_speech"]},
         "as": {"$ref": "#/$defs/alias"},
-        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component"]},
+        "kind": {"enum": ["text", "math", "shape", "diagram", "geometry", "plot", "scene3d", "image", "table", "note", "ink", "number_line", "fraction_model", "base_ten_trade", "place_value_chart", "place_value_trade", "make_ten", "place_value_times_ten", "place_value_compare", "data_chart", "component", "sandbox_widget"]},
         "role": {"type": "string"},
         "content": {"type": "object"},
         "place": {"$ref": "#/$defs/placement"},
@@ -643,6 +643,13 @@
             "properties": {"do": {"const": "write"}, "kind": {"const": "component"}}
           },
           "then": {"properties": {"content": {"$ref": "#/$defs/componentContent"}}}
+        },
+        {
+          "if": {
+            "required": ["do", "kind"],
+            "properties": {"do": {"const": "write"}, "kind": {"const": "sandbox_widget"}}
+          },
+          "then": {"properties": {"content": {"$ref": "#/$defs/sandboxWidgetContent"}}}
         },
         {
           "if": {"properties": {"do": {"const": "tap"}}},
@@ -1044,6 +1051,31 @@
       "properties": {
         "component": {"type": "string", "pattern": "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*@[1-9][0-9]*$"},
         "args": {"type": "object"}
+      }
+    },
+    "sandboxWidgetContent": {
+      "type": "object",
+      "required": ["title", "html", "states", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 80},
+        "html": {"type": "string", "minLength": 1, "maxLength": 32768},
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["name", "shows"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32},
+              "shows": {"type": "string", "minLength": 1, "maxLength": 80}
+            }
+          }
+        },
+        "state": {"type": "string"},
+        "progress": {"type": "number", "minimum": 0, "maximum": 1}
       }
     },
     "dataChartContent": {
