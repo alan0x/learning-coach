@@ -31,8 +31,27 @@ interface AnalysisInput {
   units: AnalysisUnit[];
   [key: string]: unknown;
 }
-interface CatalogTopic { id: string; subject: string; domain: string; type?: string; name: string; description: string; evidence: string[] }
-export interface TopicCatalog { sha256: string; search(query: string, limit?: number): CatalogTopic[]; has(id: string): boolean }
+interface CatalogTopic {
+  id: string;
+  subject: string;
+  domain: string;
+  type?: string;
+  name: string;
+  nameEn?: string;
+  grade?: number;
+  stage?: string;
+  keywords?: string[];
+  subskills?: Array<{ id: string; name: string; nameEn?: string }>;
+  description: string;
+  evidence: string[];
+}
+export interface TopicCatalog {
+  sha256: string;
+  readonly enabledSubjects: ReadonlySet<string>;
+  isEnabled(id: string): boolean;
+  has(id: string): boolean;
+  search(query: string, limit?: number, options?: { includeDisabled?: boolean }): CatalogTopic[];
+}
 
 /** Failure kinds the history service understands. Only a failed turn is
  * retried there; a malformed reply is not, since repeating the same request
@@ -62,32 +81,99 @@ export function parseTopicAnalysisInput(raw: string): TopicAnalysisToolInput {
   return { job_id: value.job_id, capability: value.capability, input: input as unknown as AnalysisInput };
 }
 
-const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** Index lowercased Latin words, whole Han runs and their overlapping bigrams. */
+function words(text: string): Set<string> {
+  const tokens = new Set(text.match(/[a-z0-9]+/g) ?? []);
+  for (const run of text.match(/\p{Script=Han}+/gu) ?? []) {
+    tokens.add(run);
+    const chars = [...run];
+    for (let i = 1; i < chars.length; i++) tokens.add(chars[i - 1] + chars[i]);
+  }
+  return tokens;
+}
 
-/** The same lexical retrieval as the history service's catalog endpoint: the
- * model chooses English search terms, and a missed concept stays unknown. */
+function indexField(value: string) {
+  const text = value.toLowerCase();
+  return { text, tokens: words(text) };
+}
+
+function indexTopic(topic: CatalogTopic) {
+  const names = [topic.name, topic.nameEn ?? ""].map((name) => name.toLowerCase());
+  const keywords = (topic.keywords ?? []).map((keyword) => keyword.toLowerCase());
+  return {
+    topic, names, keywords, nameTokens: words(names.join(" ")),
+    title: indexField([...names, ...keywords, topic.domain, topic.subject].join(" ")),
+    subskills: indexField((topic.subskills ?? []).map((s) => `${s.name} ${s.nameEn ?? ""}`).join(" ")),
+    body: indexField([topic.description, ...topic.evidence].join(" ")),
+  };
+}
+
+function scoreTopic(row: ReturnType<typeof indexTopic>, query: string, terms: Set<string>, minMatches: number): number {
+  const { names, keywords, nameTokens, title, subskills, body } = row;
+  let score = names.some((name) => name.includes(query)) ? 20 : 0;
+  if (names.some((name) => name.startsWith(query))) score += 6;
+  if (keywords.includes(query)) score += 12;
+  else if (!score && keywords.some((keyword) => keyword.includes(query))) score += 8;
+  // For single-word searches, favor whole words and regular plurals
+  // ("ratio", "ratios") over partial matches ("rational").
+  if (/^[a-z]+$/.test(query) && (title.tokens.has(query) || title.tokens.has(`${query}s`))) score += 8;
+
+  let matches = 0;
+  for (const term of terms) {
+    // Prefer explicit curriculum keywords in the name. Avoid counting an
+    // exact title token twice just because it recurs in a subskill.
+    const exactTitle = title.tokens.has(term);
+    const keyword = keywords.includes(term);
+    let points = exactTitle ? 6 : title.text.includes(term) ? 3 : 0;
+    if (keyword && nameTokens.has(term)) points += 6;
+    if (!exactTitle && (subskills.tokens.has(term) || subskills.text.includes(term))) points += 4;
+    if (body.tokens.has(term) || body.text.includes(term)) {
+      points++;
+      if (keyword) matches++;
+    }
+    if (points) matches++;
+    score += points;
+  }
+  return matches >= minMatches ? score : 0;
+}
+
 export function loadTopicCatalog(directory = resolve(dirname(fileURLToPath(import.meta.url)), "data", "topic-catalog")): TopicCatalog {
   const bytes = readFileSync(resolve(directory, "catalog.json"));
-  const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8")) as { catalog_sha256: string; topic_count: number };
+  const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8")) as {
+    catalog_sha256: string; topic_count: number; enabled_subjects: string[]; enabled_topic_count?: number;
+  };
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   if (sha256 !== metadata.catalog_sha256) throw new Error("Bundled topic catalog fingerprint mismatch");
   const { topics } = JSON.parse(bytes.toString("utf8")) as { topics: CatalogTopic[] };
   if (!Array.isArray(topics) || topics.length !== metadata.topic_count) throw new Error("Invalid bundled topic catalog");
-  const ids = new Set(topics.map((topic) => topic.id));
-  const indexed = topics.map((topic) => ({
-    topic,
-    title: words(`${topic.name} ${topic.domain} ${topic.subject}`).join(" "),
-    body: words(`${topic.description} ${topic.evidence.join(" ")}`).join(" "),
-  }));
+  const { enabled_subjects, enabled_topic_count } = metadata;
+  const subjects = new Set(topics.map((topic) => topic.subject));
+  if (!Array.isArray(enabled_subjects) || !enabled_subjects.length
+    || enabled_subjects.some((s) => typeof s !== "string" || !s.trim() || !subjects.has(s))) {
+    throw new Error("Invalid enabled subjects in bundled topic catalog");
+  }
+  const enabledSubjects = new Set(enabled_subjects);
+  const indexed = topics.map(indexTopic);
+  const enabled = indexed.filter(({ topic }) => enabledSubjects.has(topic.subject));
+  if (enabled_topic_count !== undefined && enabled_topic_count !== enabled.length) {
+    throw new Error("Invalid enabled topic count in bundled topic catalog");
+  }
+  const enabledIds = new Set(enabled.map(({ topic }) => topic.id));
+  const isEnabled = (id: string) => enabledIds.has(id);
   return {
-    sha256,
-    has: (id) => ids.has(id),
-    search(query, limit = SEARCH_LIMIT) {
-      const terms = [...new Set(words(query.slice(0, 256)))];
-      if (!terms.length) return [];
-      return indexed.map((row) => ({ topic: row.topic, score: terms.reduce((sum, term) => sum + (row.title.includes(term) ? 6 : 0) + (row.body.includes(term) ? 1 : 0), 0) }))
+    sha256, enabledSubjects, isEnabled, has: isEnabled,
+    search(query, limit = SEARCH_LIMIT, { includeDisabled = false } = {}) {
+      const phrase = query.slice(0, 256).toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
+      const terms = words(phrase);
+      for (const word of ["a", "an", "the", "of"]) terms.delete(word);
+      if (!terms.size) return [];
+      // A lone bigram like 定律 in 欧姆定律 is weak evidence for a longer
+      // phrase unless it is a standalone keyword confirmed by the body.
+      const minMatches = /^\p{Script=Han}{4,}$/u.test(phrase) ? 2 : 1;
+      return (includeDisabled ? indexed : enabled)
+        .map((row) => ({ topic: row.topic, score: scoreTopic(row, phrase, terms, minMatches) }))
         .filter((row) => row.score > 0)
-        .sort((a, b) => b.score - a.score || a.topic.id.localeCompare(b.topic.id))
+        .sort((a, b) => b.score - a.score || (a.topic.grade ?? Infinity) - (b.topic.grade ?? Infinity) || a.topic.id.localeCompare(b.topic.id))
         .slice(0, limit).map((row) => row.topic);
     },
   };
@@ -100,10 +186,10 @@ For a course, use the actual delivered beat content, formulas and visual operati
 For each task unit, classify only the knowledge required by its actual question, allowed operations and completion rule. Use the supplied variable definitions where necessary. Do not copy topics from nearby explanations or the course title. A recorded program success is not proof of mastery. Missing task context is unknown.`;
 
 export const SEARCH_SYSTEM_PROMPT = `${CONTRACT}
-First step: choose English concepts to look up in a pinned learning-topic catalog (all subjects). The search is lexical and may miss concepts, so give alternative phrasings for important ideas. Return at most ${MAX_SEARCHES} short queries.`;
+First step: choose concise Chinese curriculum terms and optional English equivalents to look up in the pinned China K-12 learning-topic catalog (currently Mathematics enabled). The search is lexical, so give alternative phrasings for important ideas. Return at most ${MAX_SEARCHES} short queries.`;
 
 export const RESULT_SYSTEM_PROMPT = `${CONTRACT}
-Use only catalog topics listed under "candidates". No matching catalog scope is outside-catalog; insufficient evidence is unknown. Never invent IDs or infer that a learner has mastered a topic.
+Use only the enabled China K-12 catalog candidates provided (currently Mathematics). Use their Chinese and English names, keywords, grade, subskills and evidence to check the topic fits. Classify material outside the enabled scope as outside-catalog and insufficient evidence as unknown. Never invent IDs or infer that a learner has mastered a topic.
 Return every unit exactly once. Mapped units need at least one topic (at most 8) and a quote that is an exact nonempty substring of that same unit's content. Other statuses need an empty topics array. A catalog node is only partially covered; do not claim a whole node is complete. Do not include confidence or mastery fields.`;
 
 export const SEARCH_RESPONSE_SCHEMA = {
@@ -152,12 +238,20 @@ export async function analyzeTopics(input: AnalysisInput, catalog: TopicCatalog,
   for (const query of queries) {
     for (const topic of catalog.search(query)) if (candidates.size < MAX_CANDIDATES) candidates.set(topic.id, topic);
   }
-  const listed = [...candidates.values()].map(({ id, subject, domain, name, description, evidence }) => ({ id, subject, domain, name, description, evidence }));
+  const listed = [...candidates.values()].map(({ id, subject, domain, stage, grade, name, nameEn, description, keywords, evidence, subskills }) => ({
+    id, subject, domain, stage, grade, name, nameEn, description, keywords, evidence, subskills: subskills?.map((s) => s.name),
+  }));
   const reply = parseModelJson(await callModel({ label: "topic-analysis-result", systemPrompt: RESULT_SYSTEM_PROMPT,
     prompt: `Observed learning material (JSON):\n${material}\n\nCandidates from catalog searches ${JSON.stringify(queries)} (JSON):\n${JSON.stringify(listed)}`,
     responseSchema: RESULT_RESPONSE_SCHEMA }));
   if (!Array.isArray(reply.units)) throw new TopicAnalysisError("unparseable-analysis-result", "Model reply has no units");
-  // The service validates every unit; only stamp what it needs to match the job.
+  // Never hand off an unlisted or disabled ID, even if the model invents one.
+  for (const unit of reply.units) {
+    if (!isRecord(unit) || !Array.isArray(unit.topics) || unit.topics.some((topic) =>
+      !isRecord(topic) || typeof topic.topic_id !== "string" || !catalog.has(topic.topic_id) || !candidates.has(topic.topic_id))) {
+      throw new TopicAnalysisError("invalid-analysis-result", "Analysis topics must reference enabled catalog candidates");
+    }
+  }
   return { schema: 1, input_sha256: input.input_sha256, units: reply.units };
 }
 
@@ -180,5 +274,9 @@ export async function submitTopicAnalysis(input: TopicAnalysisToolInput, body: {
     body: withoutSecrets(JSON.stringify(body)),
   });
   const payload = await response.json().catch(() => ({})) as { recorded?: boolean; error?: unknown };
-  return { recorded: response.ok && payload.recorded === true, status: response.status, ...(typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {}) };
+  const submitted = { recorded: response.ok && payload.recorded === true, status: response.status };
+  if (typeof payload.error !== "string") return submitted;
+  const error = withoutSecrets(payload.error);
+  // History may itself abbreviate a capability. Suppress the message if its prefix remains.
+  return { ...submitted, error: error.includes(input.capability.slice(0, 8)) ? "[redacted]" : error.slice(0, 200) };
 }

@@ -3123,6 +3123,7 @@ function emitArtifactProgress(path: string, kind: string, message: string): void
  * back to the Octos Learn history service, so the learner's page may close. */
 async function runTopicAnalysis(rawInput: string, startedAt: number): Promise<void> {
   const input = parseTopicAnalysisInput(rawInput);
+  holdSecret(input.capability);
   const asciiDetail = (error: unknown) => safeError(error).replace(/[^\x20-\x7e]/g, "?").slice(0, 200) || undefined;
   let submitted: Awaited<ReturnType<typeof submitTopicAnalysis>>;
   try {
