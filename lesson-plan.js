@@ -78404,9 +78404,24 @@ var WIDGET_GUIDANCE = [
   WIDGET_DURATION,
   "\u8FC7\u7A0B\u6216\u6A21\u62DF\u53EF\u5728\u5E95\u680F\u52A0\u300C\u6F14\u793A\u300D\u300C\u653E\u7403\u300D\u5C0F\u6309\u94AE\uFF0C\u70B9\u51FB\u8C03\u7528 parent.postMessage({type:'oll:play',v:1},'*')\uFF08\u53EF\u52A0 duration:'normal' \u6216 'extended'\uFF09\uFF0C\u7531\u767D\u677F\u91CD\u64AD 0\u21921\uFF0C\u7981\u7528\u8BA1\u65F6\u5668\u3002"
 ].join("\n");
+var WIDGET_SHORT_TAGS = "a|b|g|i|p|q|s|u";
+var WIDGET_LONG_TAGS = [
+  "html|head|body|title|meta|link|style|script|main|section|article|header|footer|nav|div|span|h[1-6]|br|hr",
+  "strong|em|font|sub|sup|mark|small|del|ins|blockquote|cite|abbr|time|pre|code|var|kbd|samp|data|bdi|bdo|wbr|ruby|rt|rp",
+  "ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|col",
+  "form|input|button|label|select|textarea|option|optgroup|output|fieldset|legend|meter|progress|datalist|dialog|details|summary",
+  "figure|figcaption|img|canvas|video|audio|source|iframe|object|embed",
+  "svg|path|rect|circle|line|polygon|polyline|ellipse|text|tspan|defs|use|linearGradient|radialGradient|stop|clipPath|mask|pattern|marker|symbol|desc"
+].join("|");
+var WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[^\s"'=<>`]+)/.source;
+var WIDGET_BOOLEAN = /disabled|hidden|open|checked|selected|readonly|multiple|required|controls|autoplay|loop|muted|defer|async|novalidate|autofocus/.source;
+var WIDGET_PROMPT_TAG = new RegExp([
+  String.raw`</(?:${WIDGET_SHORT_TAGS}|${WIDGET_LONG_TAGS})\s*>`,
+  String.raw`<(?:${WIDGET_SHORT_TAGS})(?:\s+${WIDGET_ATTRIBUTE})*\s*/?>`,
+  String.raw`<(?:${WIDGET_LONG_TAGS})(?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*\s*/?>`
+].join("|"), "gi");
 function widgetPromptText(text8) {
-  const tag = /<\/?(?:a|b|br|code|div|em|font|h[1-6]|hr|i|img|li|ol|p|pre|script|span|strong|style|sub|sup|svg|table|tbody|td|th|tr|u|ul|iframe|object|embed|form|input|button|label|select|textarea|meta|link|head|body|html|section|article|header|footer|nav|main|figure|figcaption|canvas|video|audio|source|details|summary|mark|small|del|ins|blockquote|q|cite|abbr|time|dl|dt|dd|path|rect|circle|line|polygon|polyline|ellipse|g|text|tspan|defs|use)\b[^>]*>/gi;
-  return text8.replace(/<!--[\s\S]*?-->/g, "").replace(/<[!?][^>]*>/g, "").replace(tag, "").trim();
+  return text8.replace(/<!--[\s\S]*?-->/g, "").replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "").replace(WIDGET_PROMPT_TAG, "").trim();
 }
 function widgetPrefix(outline, drafts) {
   let retained = 0;

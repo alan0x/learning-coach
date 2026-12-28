@@ -260,10 +260,29 @@ const WIDGET_GUIDANCE = [
   "过程或模拟可在底栏加「演示」「放球」小按钮，点击调用 parent.postMessage({type:'oll:play',v:1},'*')（可加 duration:'normal' 或 'extended'），由白板重播 0→1，禁用计时器。",
 ].join("\n");
 
+// Single-letter tags double as math variables. Require assignments for their
+// attributes so that "0<a and b>1" survives even when surrounded by markup.
+const WIDGET_SHORT_TAGS = "a|b|g|i|p|q|s|u";
+const WIDGET_LONG_TAGS = [
+  "html|head|body|title|meta|link|style|script|main|section|article|header|footer|nav|div|span|h[1-6]|br|hr",
+  "strong|em|font|sub|sup|mark|small|del|ins|blockquote|cite|abbr|time|pre|code|var|kbd|samp|data|bdi|bdo|wbr|ruby|rt|rp",
+  "ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|col",
+  "form|input|button|label|select|textarea|option|optgroup|output|fieldset|legend|meter|progress|datalist|dialog|details|summary",
+  "figure|figcaption|img|canvas|video|audio|source|iframe|object|embed",
+  "svg|path|rect|circle|line|polygon|polyline|ellipse|text|tspan|defs|use|linearGradient|radialGradient|stop|clipPath|mask|pattern|marker|symbol|desc",
+].join("|");
+const WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[^\s"'=<>`]+)/.source;
+const WIDGET_BOOLEAN = /disabled|hidden|open|checked|selected|readonly|multiple|required|controls|autoplay|loop|muted|defer|async|novalidate|autofocus/.source;
+const WIDGET_PROMPT_TAG = new RegExp([
+  String.raw`</(?:${WIDGET_SHORT_TAGS}|${WIDGET_LONG_TAGS})\s*>`,
+  String.raw`<(?:${WIDGET_SHORT_TAGS})(?:\s+${WIDGET_ATTRIBUTE})*\s*/?>`,
+  String.raw`<(?:${WIDGET_LONG_TAGS})(?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*\s*/?>`,
+].join("|"), "gi");
+
 function widgetPromptText(text: string): string {
-  // Only recognize known tags so inequalities such as 0<x and y>1 stay intact.
-  const tag = /<\/?(?:a|b|br|code|div|em|font|h[1-6]|hr|i|img|li|ol|p|pre|script|span|strong|style|sub|sup|svg|table|tbody|td|th|tr|u|ul|iframe|object|embed|form|input|button|label|select|textarea|meta|link|head|body|html|section|article|header|footer|nav|main|figure|figcaption|canvas|video|audio|source|details|summary|mark|small|del|ins|blockquote|q|cite|abbr|time|dl|dt|dd|path|rect|circle|line|polygon|polyline|ellipse|g|text|tspan|defs|use)\b[^>]*>/gi;
-  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/<[!?][^>]*>/g, "").replace(tag, "").trim();
+  return text.replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "")
+    .replace(WIDGET_PROMPT_TAG, "").trim();
 }
 
 // Rebuild from the accepted prefix on retries. Only state semantics cross

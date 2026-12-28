@@ -650,6 +650,35 @@ test("focus and point inherit the widget with tags stripped and math inequalitie
   assert.equal(actions.find(a => a.do === "point").target, widget.as);
 });
 
+test("cross-section widget text distinguishes inequalities from HTML and SVG tags", async () => {
+  const course = { ...outline, request_coverage: [{ treatment: "teach", sections: [1, 2] }],
+    sections: [{ purpose: area.title }, { purpose: "Review" }] };
+  const inequalities = [
+    "0<x and y>1", "0<x 且 y>1", "0<a and b>1", "0<a 且 b>1", "1<a，b>2", "0<i<n", "0<i and j>1",
+    "0<b and c>1", "0<p and q>1", "0<u and v>1", "0<q and r>1", "0<s and t>1", "0<g and h>1",
+    "0<a hidden>1", "0<div and b>1",
+  ];
+  for (const [shows, expected] of [
+    ...inequalities.map(text => [text, text]),
+    ["<div>0<a<1</div>", "0<a<1"],
+    ["<output>Area</output>", "Area"],
+    ["<caption>值域</caption>", "值域"],
+    ['<a href="https://example.com" class="x">link</a>', "link"],
+    ["<input disabled type=range checked />Value", "Value"],
+    ["<linearGradient id='x'><stop offset=0/></linearGradient>Color", "Color"],
+  ]) {
+    const first_section = section(area);
+    first_section.moments[0].sandbox_widget.content = { ...area, states: [{ name: "cut", shows }, area.states[1]] };
+    const result = await generateLessonPlanWithModel(async request => {
+      if (request.part === "bootstrap") return JSON.stringify({ outline: course, first_section });
+      const context = JSON.parse(request.prompt);
+      assert.equal(context.active_widget.states[0].shows, expected, shows);
+      return JSON.stringify({ moments: [{ narration: "Review.", delivery: "neutral", widget_state: { state: "cut" } }] });
+    }, input);
+    assert.equal(result.model_calls, 2);
+  }
+});
+
 test("a new widget reserves its section before its first moment", () => {
   const draft = plan();
   const later = plan(motion).sections[0];
