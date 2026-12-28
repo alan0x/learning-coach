@@ -24423,7 +24423,55 @@ function parseTopicAnalysisInput(raw) {
   }
   return { job_id: value.job_id, capability: value.capability, input };
 }
-var words2 = (text3) => text3.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+function words2(text3) {
+  const tokens = new Set(text3.match(/[a-z0-9]+/g) ?? []);
+  for (const run of text3.match(new RegExp("\\p{Script=Han}+", "gu")) ?? []) {
+    tokens.add(run);
+    const chars = [...run];
+    for (let i = 1; i < chars.length; i++) tokens.add(chars[i - 1] + chars[i]);
+  }
+  return tokens;
+}
+function indexField(value) {
+  const text3 = value.toLowerCase();
+  return { text: text3, tokens: words2(text3) };
+}
+function indexTopic(topic) {
+  const names = [topic.name, topic.nameEn ?? ""].map((name) => name.toLowerCase());
+  const keywords = (topic.keywords ?? []).map((keyword) => keyword.toLowerCase());
+  return {
+    topic,
+    names,
+    keywords,
+    nameTokens: words2(names.join(" ")),
+    title: indexField([...names, ...keywords, topic.domain, topic.subject].join(" ")),
+    subskills: indexField((topic.subskills ?? []).map((s) => `${s.name} ${s.nameEn ?? ""}`).join(" ")),
+    body: indexField([topic.description, ...topic.evidence].join(" "))
+  };
+}
+function scoreTopic(row, query, terms, minMatches) {
+  const { names, keywords, nameTokens, title, subskills, body: body2 } = row;
+  let score = names.some((name) => name.includes(query)) ? 20 : 0;
+  if (names.some((name) => name.startsWith(query))) score += 6;
+  if (keywords.includes(query)) score += 12;
+  else if (!score && keywords.some((keyword) => keyword.includes(query))) score += 8;
+  if (/^[a-z]+$/.test(query) && (title.tokens.has(query) || title.tokens.has(`${query}s`))) score += 8;
+  let matches = 0;
+  for (const term of terms) {
+    const exactTitle = title.tokens.has(term);
+    const keyword = keywords.includes(term);
+    let points = exactTitle ? 6 : title.text.includes(term) ? 3 : 0;
+    if (keyword && nameTokens.has(term)) points += 6;
+    if (!exactTitle && (subskills.tokens.has(term) || subskills.text.includes(term))) points += 4;
+    if (body2.tokens.has(term) || body2.text.includes(term)) {
+      points++;
+      if (keyword) matches++;
+    }
+    if (points) matches++;
+    score += points;
+  }
+  return matches >= minMatches ? score : 0;
+}
 function loadTopicCatalog(directory = resolve(dirname(fileURLToPath(import.meta.url)), "data", "topic-catalog")) {
   const bytes = readFileSync(resolve(directory, "catalog.json"));
   const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
@@ -24431,19 +24479,31 @@ function loadTopicCatalog(directory = resolve(dirname(fileURLToPath(import.meta.
   if (sha256 !== metadata.catalog_sha256) throw new Error("Bundled topic catalog fingerprint mismatch");
   const { topics } = JSON.parse(bytes.toString("utf8"));
   if (!Array.isArray(topics) || topics.length !== metadata.topic_count) throw new Error("Invalid bundled topic catalog");
-  const ids = new Set(topics.map((topic) => topic.id));
-  const indexed = topics.map((topic) => ({
-    topic,
-    title: words2(`${topic.name} ${topic.domain} ${topic.subject}`).join(" "),
-    body: words2(`${topic.description} ${topic.evidence.join(" ")}`).join(" ")
-  }));
+  const { enabled_subjects, enabled_topic_count } = metadata;
+  const subjects = new Set(topics.map((topic) => topic.subject));
+  if (!Array.isArray(enabled_subjects) || !enabled_subjects.length || enabled_subjects.some((s) => typeof s !== "string" || !s.trim() || !subjects.has(s))) {
+    throw new Error("Invalid enabled subjects in bundled topic catalog");
+  }
+  const enabledSubjects = new Set(enabled_subjects);
+  const indexed = topics.map(indexTopic);
+  const enabled = indexed.filter(({ topic }) => enabledSubjects.has(topic.subject));
+  if (enabled_topic_count !== void 0 && enabled_topic_count !== enabled.length) {
+    throw new Error("Invalid enabled topic count in bundled topic catalog");
+  }
+  const enabledIds = new Set(enabled.map(({ topic }) => topic.id));
+  const isEnabled = (id) => enabledIds.has(id);
   return {
     sha256,
-    has: (id) => ids.has(id),
-    search(query, limit = SEARCH_LIMIT) {
-      const terms = [...new Set(words2(query.slice(0, 256)))];
-      if (!terms.length) return [];
-      return indexed.map((row) => ({ topic: row.topic, score: terms.reduce((sum, term) => sum + (row.title.includes(term) ? 6 : 0) + (row.body.includes(term) ? 1 : 0), 0) })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || a.topic.id.localeCompare(b.topic.id)).slice(0, limit).map((row) => row.topic);
+    enabledSubjects,
+    isEnabled,
+    has: isEnabled,
+    search(query, limit = SEARCH_LIMIT, { includeDisabled = false } = {}) {
+      const phrase = query.slice(0, 256).toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
+      const terms = words2(phrase);
+      for (const word of ["a", "an", "the", "of"]) terms.delete(word);
+      if (!terms.size) return [];
+      const minMatches = new RegExp("^\\p{Script=Han}{4,}$", "u").test(phrase) ? 2 : 1;
+      return (includeDisabled ? indexed : enabled).map((row) => ({ topic: row.topic, score: scoreTopic(row, phrase, terms, minMatches) })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || (a.topic.grade ?? Infinity) - (b.topic.grade ?? Infinity) || a.topic.id.localeCompare(b.topic.id)).slice(0, limit).map((row) => row.topic);
     }
   };
 }
@@ -24453,9 +24513,9 @@ Classify each supplied unit separately. For a question, identify only what the s
 For a course, use the actual delivered beat content, formulas and visual operations, not just its title or intended goals. Additional prerequisites taught in the course do not become topics the student asked about.
 For each task unit, classify only the knowledge required by its actual question, allowed operations and completion rule. Use the supplied variable definitions where necessary. Do not copy topics from nearby explanations or the course title. A recorded program success is not proof of mastery. Missing task context is unknown.`;
 var SEARCH_SYSTEM_PROMPT = `${CONTRACT}
-First step: choose English concepts to look up in a pinned learning-topic catalog (all subjects). The search is lexical and may miss concepts, so give alternative phrasings for important ideas. Return at most ${MAX_SEARCHES} short queries.`;
+First step: choose concise Chinese curriculum terms and optional English equivalents to look up in the pinned China K-12 learning-topic catalog (currently Mathematics enabled). The search is lexical, so give alternative phrasings for important ideas. Return at most ${MAX_SEARCHES} short queries.`;
 var RESULT_SYSTEM_PROMPT = `${CONTRACT}
-Use only catalog topics listed under "candidates". No matching catalog scope is outside-catalog; insufficient evidence is unknown. Never invent IDs or infer that a learner has mastered a topic.
+Use only the enabled China K-12 catalog candidates provided (currently Mathematics). Use their Chinese and English names, keywords, grade, subskills and evidence to check the topic fits. Classify material outside the enabled scope as outside-catalog and insufficient evidence as unknown. Never invent IDs or infer that a learner has mastered a topic.
 Return every unit exactly once. Mapped units need at least one topic (at most 8) and a quote that is an exact nonempty substring of that same unit's content. Other statuses need an empty topics array. A catalog node is only partially covered; do not claim a whole node is complete. Do not include confidence or mastery fields.`;
 var SEARCH_RESPONSE_SCHEMA = {
   type: "object",
@@ -24511,7 +24571,19 @@ ${material}`,
   for (const query of queries) {
     for (const topic of catalog.search(query)) if (candidates.size < MAX_CANDIDATES) candidates.set(topic.id, topic);
   }
-  const listed = [...candidates.values()].map(({ id, subject, domain, name, description, evidence }) => ({ id, subject, domain, name, description, evidence }));
+  const listed = [...candidates.values()].map(({ id, subject, domain, stage: stage2, grade, name, nameEn, description, keywords, evidence, subskills }) => ({
+    id,
+    subject,
+    domain,
+    stage: stage2,
+    grade,
+    name,
+    nameEn,
+    description,
+    keywords,
+    evidence,
+    subskills: subskills?.map((s) => s.name)
+  }));
   const reply = parseModelJson(await callModel({
     label: "topic-analysis-result",
     systemPrompt: RESULT_SYSTEM_PROMPT,
@@ -24523,6 +24595,11 @@ ${JSON.stringify(listed)}`,
     responseSchema: RESULT_RESPONSE_SCHEMA
   }));
   if (!Array.isArray(reply.units)) throw new TopicAnalysisError("unparseable-analysis-result", "Model reply has no units");
+  for (const unit2 of reply.units) {
+    if (!isRecord2(unit2) || !Array.isArray(unit2.topics) || unit2.topics.some((topic) => !isRecord2(topic) || typeof topic.topic_id !== "string" || !catalog.has(topic.topic_id) || !candidates.has(topic.topic_id))) {
+      throw new TopicAnalysisError("invalid-analysis-result", "Analysis topics must reference enabled catalog candidates");
+    }
+  }
   return { schema: 1, input_sha256: input.input_sha256, units: reply.units };
 }
 function historyCallbackUrl(jobId, env = process.env) {
@@ -24542,7 +24619,10 @@ async function submitTopicAnalysis(input, body2, fetcher = fetch) {
     body: withoutSecrets(JSON.stringify(body2))
   });
   const payload = await response.json().catch(() => ({}));
-  return { recorded: response.ok && payload.recorded === true, status: response.status, ...typeof payload.error === "string" ? { error: payload.error.slice(0, 200) } : {} };
+  const submitted = { recorded: response.ok && payload.recorded === true, status: response.status };
+  if (typeof payload.error !== "string") return submitted;
+  const error = withoutSecrets(payload.error);
+  return { ...submitted, error: error.includes(input.capability.slice(0, 8)) ? "[redacted]" : error.slice(0, 200) };
 }
 
 // src/model-presets.ts
@@ -27218,6 +27298,7 @@ function emitArtifactProgress(path, kind, message) {
 }
 async function runTopicAnalysis(rawInput, startedAt) {
   const input = parseTopicAnalysisInput(rawInput);
+  holdSecret(input.capability);
   const asciiDetail = (error) => safeError(error).replace(/[^\x20-\x7e]/g, "?").slice(0, 200) || void 0;
   let submitted;
   try {

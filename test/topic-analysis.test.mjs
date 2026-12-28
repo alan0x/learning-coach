@@ -1,21 +1,99 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { build } from "esbuild";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const metadata = JSON.parse(await readFile(join(root, "data/topic-catalog/metadata.json"), "utf8"));
-const slope = "mt_WBdHkc2HTf";
+const directory = join(root, "data/topic-catalog");
+const metadata = JSON.parse(await readFile(join(directory, "metadata.json"), "utf8"));
+const bundle = await build({ entryPoints: [join(root, "src/topic-analysis.ts")], bundle: true, platform: "node", format: "esm", write: false });
+const { loadTopicCatalog } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+const catalog = loadTopicCatalog(directory);
+const slope = "cn:math:g8:linear-functions";
+const ohm = "cn:phys:g9:ohm";
 const jobId = "a".repeat(64);
-const capability = "c".repeat(43);
+const capability = "fixture-capability_0123456789ABCDEFGHIJKLMN";
 const input = {
   schema: 1, input_sha256: "b".repeat(64), source_kind: "question_submitted", taxonomy: metadata,
   units: [{ unit_id: "question", kind: "question", content: "斜率是什么？", media_references: [], missing_media: false }],
 };
+
+test("Chinese and English curriculum terms rank the intended Mathematics topic first", () => {
+  for (const [id, queries] of [
+    [slope, ["斜率", "一次函数", "如何求斜率？", "slope of a line", "slope", "gradient", "两点作图", "Two point graphs"]],
+    ["cn:math:g5:sliding-curtain", ["拉窗帘"]],
+    ["cn:math:g8:pythagorean-theorem", ["勾股定理"]],
+    ["cn:math:g9:inscribed-angle", ["圆周角"]],
+    ["cn:math:g5:fraction-sums", ["分数加减"]],
+    ["cn:math:g6:circle", ["circle", "圆"]],
+    ["cn:math:g6:ratios", ["比", "比？", "ratio"]],
+    ["cn:math:g3:fractions", ["fractions"]],
+    ["cn:math:g3:perimeter", ["perimeter"]],
+    ["cn:math:g9:quadratic-functions", ["quadratic"]],
+  ]) {
+    for (const query of queries) {
+      const hits = catalog.search(query);
+      assert.equal(hits[0]?.id, id, query);
+      assert.ok(hits.every((topic) => topic.subject === "Mathematics"), query);
+    }
+  }
+});
+
+test("punctuation preserves phrase ranking and the minimum evidence for long Chinese queries", () => {
+  assert.deepEqual(catalog.search("比？"), catalog.search("比"));
+  assert.deepEqual(catalog.search('“ratio,”'), catalog.search("ratio"));
+  assert.deepEqual(catalog.search("《欧姆定律》"), []);
+  assert.equal(catalog.search("《欧姆定律》", 1, { includeDisabled: true })[0]?.id, ohm);
+});
+
+test("disabled subjects require an explicit search opt-in and remain ineligible for mapping", async () => {
+  assert.deepEqual(catalog.enabledSubjects, new Set(["Mathematics"]));
+  const { topics } = JSON.parse(await readFile(join(directory, "catalog.json"), "utf8"));
+  assert.equal(topics.filter(({ id }) => catalog.has(id)).length, 245);
+  for (const { id, subject } of topics) {
+    assert.equal(catalog.isEnabled(id), subject === "Mathematics", id);
+    assert.equal(catalog.has(id), catalog.isEnabled(id), id);
+  }
+  for (const [query, subject, id] of [
+    ["欧姆定律", "Physics", ohm],
+    ["光合作用", "Biology", "cn:bio:g7:leaf-photosynthesis"],
+    ["鸦片战争", "History", "cn:hist:g8:opium-wars"],
+    ["音序查字法", "Chinese", "cn:zh:g1:pinyin-dictionary"],
+  ]) {
+    assert.deepEqual(catalog.search(query), [], query);
+    const hits = catalog.search(query, undefined, { includeDisabled: true });
+    assert.equal(hits[0]?.id, id, query);
+    assert.ok(hits.every((topic) => topic.subject === subject), query);
+    assert.equal(catalog.has(id), false);
+    assert.deepEqual(catalog.search(query, 1, { includeDisabled: false }), []);
+  }
+});
+
+test("catalog loading requires known enabled subjects and checks the optional enabled count", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "topic-catalog-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  await copyFile(join(directory, "catalog.json"), join(temp, "catalog.json"));
+  const load = async (overrides) => {
+    await writeFile(join(temp, "metadata.json"), JSON.stringify({ ...metadata, ...overrides }));
+    return loadTopicCatalog(temp);
+  };
+  for (const enabled_subjects of [undefined, null, [], "Mathematics", [42], [""], ["Mathematics", "Unknown"]]) {
+    await assert.rejects(load({ enabled_subjects }), /Invalid enabled subjects/);
+  }
+  for (const enabled_topic_count of [0, 244, "245", null]) {
+    await assert.rejects(load({ enabled_topic_count }), /Invalid enabled topic count/);
+  }
+  const physics = await load({ enabled_subjects: ["Physics"], enabled_topic_count: undefined });
+  assert.equal(physics.has(ohm), true);
+  assert.equal(physics.has(slope), false);
+  const both = await load({ enabled_subjects: ["Mathematics", "Physics"], enabled_topic_count: 322 });
+  assert.ok(both.has(slope) && both.has(ohm));
+});
 
 async function listen(handler) {
   const server = createServer(handler);
@@ -49,7 +127,7 @@ async function run({ model, history, toolInput = { job_id: jobId, capability, in
     child.stderr.on("data", (chunk) => { stderr += chunk; });
     child.stdin.end(JSON.stringify(toolInput));
     const exitCode = await new Promise((done, reject) => { child.once("close", done); child.once("error", reject); });
-    return { exitCode, stderr, prompts, callbacks, result: JSON.parse(stdout.trim().split("\n").at(-1)) };
+    return { exitCode, stdout, stderr, prompts, callbacks, result: JSON.parse(stdout.trim().split("\n").at(-1)) };
   } finally {
     await new Promise((done) => modelServer.server.close(done));
     await new Promise((done) => historyServer.server.close(done));
@@ -59,7 +137,7 @@ async function run({ model, history, toolInput = { job_id: jobId, capability, in
 
 test("searches the bundled catalog, classifies with its candidates and hands the result back with the capability", async () => {
   const outcome = await run({ model: [
-    { queries: ["slope of a line", "gradient"] },
+    { queries: ["slope of a line", "gradient", "斜率", "一次函数", "欧姆定律"] },
     { units: [{ unit_id: "question", status: "mapped", topics: [{ topic_id: slope, quote: "斜率" }], reason: "Asks what slope is." }] },
   ] });
   assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -71,9 +149,30 @@ test("searches the bundled catalog, classifies with its candidates and hands the
   assert.deepEqual(callback.body, { result: { schema: 1, input_sha256: input.input_sha256,
     units: [{ unit_id: "question", status: "mapped", topics: [{ topic_id: slope, quote: "斜率" }], reason: "Asks what slope is." }] } });
   // The second call only offers topics the lexical search actually returned.
-  const second = JSON.stringify(outcome.prompts[1]);
-  assert.ok(second.includes(slope), "the slope topic must be among the candidates");
+  const second = outcome.prompts[1].contents[0].parts[0].text;
+  const listed = JSON.parse(second.split("\n").at(-1));
+  assert.ok(listed.every(({ id }) => catalog.has(id)));
+  const topic = listed.find(({ id }) => id === slope);
+  assert.equal(topic.name, "一次函数的图像与性质");
+  assert.match(topic.nameEn, /Slope/);
+  assert.equal(topic.stage, "middle");
+  assert.equal(topic.grade, 8);
+  assert.ok(topic.keywords.includes("gradient"));
+  assert.ok(topic.subskills.includes("两点作图"));
   assert.ok(!outcome.stderr.includes("fixture-key") && !outcome.stderr.includes(capability), "credentials must not be logged");
+});
+
+test("a classifier cannot send a disabled or unlisted topic to learner history", async () => {
+  for (const topic_id of [ohm, "cn:math:g6:circle"]) {
+    const outcome = await run({ model: [
+      { queries: ["斜率", "欧姆定律"] },
+      { units: [{ unit_id: "question", status: "mapped", topics: [{ topic_id, quote: "斜率" }], reason: "x" }] },
+    ] });
+    assert.equal(outcome.result.success, false);
+    assert.equal(outcome.callbacks.length, 1);
+    assert.equal(outcome.callbacks[0].body.failure, "invalid-analysis-result");
+    assert.equal(outcome.callbacks[0].body.result, undefined);
+  }
 });
 
 test("a model outage is reported as a failed turn, which the service may retry once", async () => {
@@ -97,6 +196,26 @@ test("a result the service rejects is reported as not accepted", async () => {
   });
   assert.equal(outcome.result.success, false);
   assert.match(outcome.result.output, /did not accept.*400.*evidence/);
+});
+
+test("history errors cannot expose a full or truncated capability on stdout or stderr", async () => {
+  const prefix = capability.slice(0, 16);
+  for (const [error, expected] of [
+    [`Rejected Bearer ${capability}`, "Rejected Bearer [redacted]"],
+    // The 200-character limit lands inside the capability before redaction.
+    [`${"x".repeat(184)}${capability} rejected`, `${"x".repeat(184)}[redacted] rejec`],
+    [`Rejected Bearer ${prefix}...`, "[redacted]"],
+  ]) {
+    const outcome = await run({
+      model: [{ queries: ["slope"] }, { units: [{ unit_id: "question", status: "unknown", topics: [], reason: "x" }] }],
+      history: { status: 403, body: { error } },
+    });
+    assert.equal(outcome.exitCode, 1);
+    assert.equal(outcome.result.output, `The history service did not accept the analysis (403: ${expected}).`);
+    for (const stream of [outcome.stdout, outcome.stderr]) {
+      assert.ok(!stream.includes(prefix));
+    }
+  }
 });
 
 test("material for another catalog version is never sent to the model", async () => {
