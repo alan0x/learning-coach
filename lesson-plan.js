@@ -78404,8 +78404,8 @@ var WIDGET_GUIDANCE = [
   WIDGET_DURATION,
   "\u8FC7\u7A0B\u6216\u6A21\u62DF\u53EF\u5728\u5E95\u680F\u52A0\u300C\u6F14\u793A\u300D\u300C\u653E\u7403\u300D\u5C0F\u6309\u94AE\uFF0C\u70B9\u51FB\u8C03\u7528 parent.postMessage({type:'oll:play',v:1},'*')\uFF08\u53EF\u52A0 duration:'normal' \u6216 'extended'\uFF09\uFF0C\u7531\u767D\u677F\u91CD\u64AD 0\u21921\uFF0C\u7981\u7528\u8BA1\u65F6\u5668\u3002"
 ].join("\n");
-var WIDGET_SHORT_TAGS = "a|b|g|i|p|q|s|u";
-var WIDGET_LONG_TAGS = [
+var WIDGET_TAGS = [
+  "a|b|g|i|p|q|s|u",
   "html|head|body|title|meta|link|style|script|main|section|article|header|footer|nav|div|span|h[1-6]|br|hr",
   "strong|em|font|sub|sup|mark|small|del|ins|blockquote|cite|abbr|time|pre|code|var|kbd|samp|data|bdi|bdo|wbr|ruby|rt|rp",
   "ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|col",
@@ -78413,15 +78413,34 @@ var WIDGET_LONG_TAGS = [
   "figure|figcaption|img|canvas|video|audio|source|iframe|object|embed",
   "svg|path|rect|circle|line|polygon|polyline|ellipse|text|tspan|defs|use|linearGradient|radialGradient|stop|clipPath|mask|pattern|marker|symbol|desc"
 ].join("|");
-var WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[^\s"'=<>`]+)/.source;
+var WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/.source;
 var WIDGET_BOOLEAN = /disabled|hidden|open|checked|selected|readonly|multiple|required|controls|autoplay|loop|muted|defer|async|novalidate|autofocus/.source;
 var WIDGET_PROMPT_TAG = new RegExp([
-  String.raw`</(?:${WIDGET_SHORT_TAGS}|${WIDGET_LONG_TAGS})\s*>`,
-  String.raw`<(?:${WIDGET_SHORT_TAGS})(?:\s+${WIDGET_ATTRIBUTE})*\s*/?>`,
-  String.raw`<(?:${WIDGET_LONG_TAGS})(?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*\s*/?>`
+  String.raw`</(${WIDGET_TAGS})\s*>`,
+  String.raw`<(${WIDGET_TAGS})((?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*)\s*/?>`
 ].join("|"), "gi");
 function widgetPromptText(text8) {
-  return text8.replace(/<!--[\s\S]*?-->/g, "").replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "").replace(WIDGET_PROMPT_TAG, "").trim();
+  text8 = text8.replace(/<!--[\s\S]*?-->/g, "").replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "");
+  const parts = [];
+  const openings = /* @__PURE__ */ new Map();
+  let cursor = 0;
+  for (const match of text8.matchAll(WIDGET_PROMPT_TAG)) {
+    const [tag, close2, open2, attributes] = match;
+    parts.push(text8.slice(cursor, match.index));
+    cursor = match.index + tag.length;
+    if (close2) {
+      const index = openings.get(close2.toLowerCase())?.pop();
+      if (index !== void 0) parts[index] = "";
+    } else if (open2.length === 1 && !tag.endsWith("/>")) {
+      const name = open2.toLowerCase();
+      const stack = openings.get(name) ?? [];
+      stack.push(parts.length);
+      openings.set(name, stack);
+      const betweenOperands = /[a-z0-9]/i.test(text8[match.index - 1] ?? "") && /[a-z0-9]/i.test(text8[cursor] ?? "");
+      parts.push(!attributes || betweenOperands && !attributes.includes("=") ? tag : "");
+    }
+  }
+  return (parts.join("") + text8.slice(cursor)).trim();
 }
 function widgetPrefix(outline, drafts) {
   let retained = 0;

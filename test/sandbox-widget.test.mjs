@@ -657,10 +657,17 @@ test("cross-section widget text distinguishes inequalities from HTML and SVG tag
     "0<x and y>1", "0<x 且 y>1", "0<a and b>1", "0<a 且 b>1", "1<a，b>2", "0<i<n", "0<i and j>1",
     "0<b and c>1", "0<p and q>1", "0<u and v>1", "0<q and r>1", "0<s and t>1", "0<g and h>1",
     "0<a hidden>1", "0<div and b>1",
+    "a<s>b", "若 a<s>b，则 s 最大。", "a<b>c", "0<a>1", "0<g>1", "0<i>1", "0<p>1", "0<q>1", "0<u>1",
   ];
   for (const [shows, expected] of [
     ...inequalities.map(text => [text, text]),
     ["<div>0<a<1</div>", "0<a<1"],
+    ["<div>0<s>1</div>", "0<s>1"],
+    ["<s>strike</s>", "strike"],
+    ["a<s>b <S>strike</s> c<s>d", "a<s>b strike c<s>d"],
+    ["<p hidden>提示</p>", "提示"],
+    ['<span title="0<a<1">范围</span>', "范围"],
+    ["<span title='a>b'>范围</span>", "范围"],
     ["<output>Area</output>", "Area"],
     ["<caption>值域</caption>", "值域"],
     ['<a href="https://example.com" class="x">link</a>', "link"],
@@ -668,10 +675,11 @@ test("cross-section widget text distinguishes inequalities from HTML and SVG tag
     ["<linearGradient id='x'><stop offset=0/></linearGradient>Color", "Color"],
   ]) {
     const first_section = section(area);
-    first_section.moments[0].sandbox_widget.content = { ...area, states: [{ name: "cut", shows }, area.states[1]] };
+    first_section.moments[0].sandbox_widget.content = { ...area, title: shows, states: [{ name: "cut", shows }, area.states[1]] };
     const result = await generateLessonPlanWithModel(async request => {
       if (request.part === "bootstrap") return JSON.stringify({ outline: course, first_section });
       const context = JSON.parse(request.prompt);
+      assert.equal(context.active_widget.title, expected, shows);
       assert.equal(context.active_widget.states[0].shows, expected, shows);
       return JSON.stringify({ moments: [{ narration: "Review.", delivery: "neutral", widget_state: { state: "cut" } }] });
     }, input);

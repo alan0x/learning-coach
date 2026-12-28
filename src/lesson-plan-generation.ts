@@ -260,10 +260,8 @@ const WIDGET_GUIDANCE = [
   "过程或模拟可在底栏加「演示」「放球」小按钮，点击调用 parent.postMessage({type:'oll:play',v:1},'*')（可加 duration:'normal' 或 'extended'），由白板重播 0→1，禁用计时器。",
 ].join("\n");
 
-// Single-letter tags double as math variables. Require assignments for their
-// attributes so that "0<a and b>1" survives even when surrounded by markup.
-const WIDGET_SHORT_TAGS = "a|b|g|i|p|q|s|u";
-const WIDGET_LONG_TAGS = [
+const WIDGET_TAGS = [
+  "a|b|g|i|p|q|s|u",
   "html|head|body|title|meta|link|style|script|main|section|article|header|footer|nav|div|span|h[1-6]|br|hr",
   "strong|em|font|sub|sup|mark|small|del|ins|blockquote|cite|abbr|time|pre|code|var|kbd|samp|data|bdi|bdo|wbr|ruby|rt|rp",
   "ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|col",
@@ -271,18 +269,38 @@ const WIDGET_LONG_TAGS = [
   "figure|figcaption|img|canvas|video|audio|source|iframe|object|embed",
   "svg|path|rect|circle|line|polygon|polyline|ellipse|text|tspan|defs|use|linearGradient|radialGradient|stop|clipPath|mask|pattern|marker|symbol|desc",
 ].join("|");
-const WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[^\s"'=<>`]+)/.source;
+const WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/.source;
 const WIDGET_BOOLEAN = /disabled|hidden|open|checked|selected|readonly|multiple|required|controls|autoplay|loop|muted|defer|async|novalidate|autofocus/.source;
 const WIDGET_PROMPT_TAG = new RegExp([
-  String.raw`</(?:${WIDGET_SHORT_TAGS}|${WIDGET_LONG_TAGS})\s*>`,
-  String.raw`<(?:${WIDGET_SHORT_TAGS})(?:\s+${WIDGET_ATTRIBUTE})*\s*/?>`,
-  String.raw`<(?:${WIDGET_LONG_TAGS})(?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*\s*/?>`,
+  String.raw`</(${WIDGET_TAGS})\s*>`,
+  String.raw`<(${WIDGET_TAGS})((?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*)\s*/?>`,
 ].join("|"), "gi");
 
 function widgetPromptText(text: string): string {
-  return text.replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "")
-    .replace(WIDGET_PROMPT_TAG, "").trim();
+  text = text.replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "");
+  const parts: string[] = [];
+  const openings = new Map<string, number[]>();
+  let cursor = 0;
+  for (const match of text.matchAll(WIDGET_PROMPT_TAG)) {
+    const [tag, close, open, attributes] = match;
+    parts.push(text.slice(cursor, match.index));
+    cursor = match.index + tag.length;
+    if (close) {
+      const index = openings.get(close.toLowerCase())?.pop();
+      if (index !== undefined) parts[index] = "";
+    } else if (open.length === 1 && !tag.endsWith("/>")) {
+      // Keep ambiguous comparisons like a<s>b and 0<a hidden>1 until a
+      // matching close identifies this particular opening as markup.
+      const name = open.toLowerCase();
+      const stack = openings.get(name) ?? [];
+      stack.push(parts.length);
+      openings.set(name, stack);
+      const betweenOperands = /[a-z0-9]/i.test(text[match.index - 1] ?? "") && /[a-z0-9]/i.test(text[cursor] ?? "");
+      parts.push(!attributes || (betweenOperands && !attributes.includes("=")) ? tag : "");
+    }
+  }
+  return (parts.join("") + text.slice(cursor)).trim();
 }
 
 // Rebuild from the accepted prefix on retries. Only state semantics cross
