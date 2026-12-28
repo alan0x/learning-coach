@@ -299,6 +299,7 @@ export type LessonPlanPartReference =
   | { kind: "index"; index: number };
 
 export type LessonPlanReference =
+  | { source: "active_widget"; part?: never }
   | {
     source: "local_board_item" | "local_connection" | "local_group";
     moment: number;
@@ -472,7 +473,7 @@ export interface LessonPlanSetAction {
   timing?: LessonPlanTiming;
 }
 
-/** The section's widget has one address. It never occupies a scored component slot. */
+/** The current stage's widget has one address. It never occupies a scored component slot. */
 export interface LessonPlanWidgetStateAction {
   action: "widget_state";
   state: string;
@@ -506,6 +507,39 @@ export type LessonPlanAction =
   | LessonPlanCardAddAction
   | LessonPlanWidgetStateAction
   | LessonPlanSetAction;
+
+/** A group joins only when it contains visuals and all of them are in the
+ * current row. The earliest visual also covers members of nested groups. */
+type GroupVisualSection = (section: number, item: number) => number | undefined;
+
+export function joinsVisualStage(
+  role: string, placement: LessonPlanPlacement, widgetSection: number, earlierSections: readonly unknown[],
+  groupVisualSection?: GroupVisualSection, capability?: LessonPlanCapability,
+): boolean {
+  // A composite's second visual anchors to the first within this section.
+  // The player starts a new teaching row even if the first joins an earlier row.
+  if (capability && LESSON_PLAN_CAPABILITY_REGISTRY[capability]?.output_kinds.length > 1) return false;
+  if (placement?.relation !== "right_of" || (role !== "supporting_visual" && role !== "comparison_visual")) return false;
+  const anchor = placement.reference;
+  if (anchor?.source === "active_widget") return true;
+  if (anchor?.source !== "reusable" || anchor.section < widgetSection) return false;
+  const section = earlierSections[anchor.section - 1] as Partial<LessonPlanSection> | undefined;
+  const item = section?.reusable_items?.[anchor.item - 1];
+  if (item?.kind === "group") return (groupVisualSection?.(anchor.section, anchor.item) ?? 0) >= widgetSection;
+  return item?.kind === "board_item" && (role === "supporting_visual" || item.board_kind === "visual" || item.board_kind === "image");
+}
+
+export function opensVisualStage(
+  moments: readonly unknown[], widgetSection: number, earlierSections: readonly unknown[], groupVisualSection?: GroupVisualSection,
+): boolean {
+  return moments.some(moment => {
+    const actions = (moment as Partial<LessonPlanMoment> | null)?.actions;
+    return Array.isArray(actions) && actions.some(action => action?.action === "create"
+      && (action.kind === "sandbox_widget" || ((action.kind === "visual" || action.kind === "image")
+        && !joinsVisualStage(action.role, action.placement, widgetSection, earlierSections, groupVisualSection,
+          action.kind === "visual" ? (action.content as LessonPlanVisualContent)?.capability : undefined))));
+  });
+}
 
 export interface LessonPlanMoment {
   restart_numbers?: number[];
@@ -1054,8 +1088,12 @@ function cardCapabilityAt(sections: readonly unknown[], value: unknown): string 
 /** "a, b or c". */
 const orList = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join(""));
 
-function validateReference(value: unknown, path: string): LessonPlanReference {
+function validateReference(value: unknown, path: string, presentation = false): LessonPlanReference {
   const ref = record(value, path);
+  if (presentation && ref.source === "active_widget") {
+    allowedKeys(ref, ["source"], path);
+    return { source: "active_widget" };
+  }
   const part = ref.part === undefined ? undefined : validatePart(ref.part, `${path}.part`);
   if (ref.source === "local_board_item" || ref.source === "local_connection" || ref.source === "local_group") {
     allowedKeys(ref, ["source", "moment", "item", "part"], path);
@@ -1086,13 +1124,13 @@ function validateReference(value: unknown, path: string): LessonPlanReference {
   fail("LESSON_PLAN_REFERENCE", `${path}.source`, "unsupported reference source");
 }
 
-function validatePlacement(value: unknown, path: string): LessonPlanPlacement {
+function validatePlacement(value: unknown, path: string, allowWidgetAnchor: boolean): LessonPlanPlacement {
   const placement = record(value, path);
   allowedKeys(placement, ["relation", "reference", "align", "gap"], path);
   const relation = placement.relation;
   const relations = new Set(["new_region", "below", "above", "left_of", "right_of", "near", "inside", "overlay"]);
   if (typeof relation !== "string" || !relations.has(relation)) fail("LESSON_PLAN_PLACEMENT", `${path}.relation`, "unsupported placement relation");
-  const reference = placement.reference === undefined ? undefined : validateReference(placement.reference, `${path}.reference`);
+  const reference = placement.reference === undefined ? undefined : validateReference(placement.reference, `${path}.reference`, allowWidgetAnchor && relation === "right_of");
   if (relation === "new_region" && reference) fail("LESSON_PLAN_PLACEMENT", `${path}.reference`, "new_region cannot have a reference");
   if (relation !== "new_region" && !reference) fail("LESSON_PLAN_PLACEMENT", `${path}.reference`, "relative placement requires a reference");
   if (placement.align !== undefined && !["start", "center", "end"].includes(String(placement.align))) fail("LESSON_PLAN_PLACEMENT", `${path}.align`, "unsupported alignment");
@@ -1184,6 +1222,7 @@ interface TargetRecord {
   boardKind?: LessonPlanBoardKind;
   capability?: LessonPlanCapability;
   hostParts?: Set<string>;
+  earliestVisualSection?: number;
 }
 
 function pad(index: number): string {
@@ -1322,6 +1361,7 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
   });
 
   let widgetCount = 0;
+  let widget: { content: JsonObject; target: TargetRecord; section: number } | undefined;
   const rawSections = array(root.sections, "$lessonPlan.sections");
   if (rawSections.length < 1 || rawSections.length > 24) fail("LESSON_PLAN_SECTIONS", "$lessonPlan.sections", "expected 1 to 24 sections");
   const locals = new Map<string, TargetRecord>();
@@ -1334,10 +1374,13 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
   const cardMovedNumbers = new Set<number>();
   const resolvedSections: ResolvedLessonPlan["sections"] = [];
 
-  const resolveReference = (raw: unknown, path: string, sectionIndex: number, momentIndex: number): TargetRecord => {
-    const ref = validateReference(raw, path);
+  const resolveReference = (raw: unknown, path: string, sectionIndex: number, momentIndex: number, presentation = false): TargetRecord => {
+    const ref = validateReference(raw, path, presentation);
     let target: TargetRecord | undefined;
-    if (ref.source === "host") {
+    if (ref.source === "active_widget") {
+      if (!widget) fail("LESSON_PLAN_REFERENCE", path, "No active widget in this stage.");
+      target = widget.target;
+    } else if (ref.source === "host") {
       target = hosts.get(ref.reference);
       if (!target) fail("LESSON_PLAN_HOST_REFERENCE", path, "host reference is unavailable");
     } else if (ref.source === "reusable") {
@@ -1406,7 +1449,10 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
     const rawMoments = array(section.moments, `${path}.moments`);
     if (rawMoments.length < 1 || rawMoments.length > 12) fail("LESSON_PLAN_MOMENTS", `${path}.moments`, "expected 1 to 12 moments");
     const resolvedMoments: ResolvedLessonPlan["sections"][number]["moments"] = [];
-    let widget: JsonObject | undefined;
+    // Reserve a new row before reading any actions, even when its visual
+    // arrives later. A premature state must never change the previous row.
+    if (widget && opensVisualStage(rawMoments, widget.section, rawSections.slice(0, sectionOffset),
+      (section, item) => reusables.get(reusableKey(section, item))?.earliestVisualSection)) widget = undefined;
     rawMoments.forEach((rawMoment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${path}.moments[${momentOffset}]`;
@@ -1472,15 +1518,16 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           const kind = action.kind as LessonPlanBoardKind;
           nonEmptyString(action.role, `${itemPath}.role`, 80);
           optionalTiming(action.timing, `${itemPath}.timing`);
-          const placement = validatePlacement(action.placement, `${itemPath}.placement`);
-          if (placement.reference) resolveReference(placement.reference, `${itemPath}.placement.reference`, sectionIndex, momentIndex);
+          const allowWidgetAnchor = (kind === "visual" || kind === "image")
+            && (action.role === "comparison_visual" || action.role === "supporting_visual");
+          const placement = validatePlacement(action.placement, `${itemPath}.placement`, allowWidgetAnchor);
+          if (placement.reference) resolveReference(placement.reference, `${itemPath}.placement.reference`, sectionIndex, momentIndex, allowWidgetAnchor);
           const content = validateBoardContent(kind, action.content, `${itemPath}.content`, rawNumbers.length, imageResources.length);
           if (kind === "sandbox_widget") {
-            if (widget || action.reusable_item !== undefined) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write one section-local widget without a reusable slot. Change it with widget_state.");
+            if (widget || action.reusable_item !== undefined) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write at most one new widget per section without a reusable slot. Change it with widget_state.");
             if (++widgetCount > SANDBOX_WIDGET_LIMITS.liveFrames) {
               fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
             }
-            widget = content as JsonObject;
             widgetWriteRank = actionTimingRank(action.timing);
           }
           if (action.distinct_visual !== undefined) {
@@ -1497,6 +1544,8 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           boardItemIndex += 1;
           const id = `section-${pad(sectionIndex)}-moment-${pad(momentIndex)}-item-${pad(boardItemIndex)}`;
           const target: TargetRecord = { id, authoringAlias: id, kind: "board_item", boardKind: kind };
+          if (kind === "visual" || kind === "image" || kind === "sandbox_widget") target.earliestVisualSection = sectionIndex;
+          if (kind === "sandbox_widget") widget = { content: content as JsonObject, target, section: sectionIndex };
           if (kind === "visual") target.capability = (content as LessonPlanVisualContent).capability;
           locals.set(localKey(sectionIndex, momentIndex, "board_item", boardItemIndex), target);
           boardItemIds.push(id);
@@ -1536,11 +1585,16 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           nonEmptyString(action.label, `${itemPath}.label`, 160);
           const members = array(action.members, `${itemPath}.members`);
           if (members.length === 0) fail("LESSON_PLAN_GROUP", `${itemPath}.members`, "group requires members");
-          members.forEach((member, index) => resolveReference(member, `${itemPath}.members[${index}]`, sectionIndex, momentIndex));
+          const targets = members.map((member, index) => resolveReference(member, `${itemPath}.members[${index}]`, sectionIndex, momentIndex));
           optionalTiming(action.timing, `${itemPath}.timing`);
           groupIndex += 1;
           const id = `section-${pad(sectionIndex)}-moment-${pad(momentIndex)}-group-${pad(groupIndex)}`;
           const target: TargetRecord = { id, authoringAlias: id, kind: "group" };
+          for (const member of targets) {
+            if (member.earliestVisualSection !== undefined) {
+              target.earliestVisualSection = Math.min(target.earliestVisualSection ?? sectionIndex, member.earliestVisualSection);
+            }
+          }
           locals.set(localKey(sectionIndex, momentIndex, "group", groupIndex), target);
           groupIds.push(id);
           assignReusable(action.reusable_item, target, `${itemPath}.reusable_item`);
@@ -1548,12 +1602,12 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           allowedKeys(action, ["action", "references", "intent", "timing"], itemPath);
           const refs = array(action.references, `${itemPath}.references`);
           if (refs.length === 0) fail("LESSON_PLAN_FOCUS", `${itemPath}.references`, "focus requires references");
-          refs.forEach((ref, index) => resolveReference(ref, `${itemPath}.references[${index}]`, sectionIndex, momentIndex));
+          refs.forEach((ref, index) => resolveReference(ref, `${itemPath}.references[${index}]`, sectionIndex, momentIndex, true));
           nonEmptyString(action.intent, `${itemPath}.intent`, 160);
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "point_at") {
           allowedKeys(action, ["action", "reference", "timing"], itemPath);
-          resolveReference(action.reference, `${itemPath}.reference`, sectionIndex, momentIndex);
+          resolveReference(action.reference, `${itemPath}.reference`, sectionIndex, momentIndex, true);
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "teacher_expression") {
           allowedKeys(action, ["action", "expression", "timing"], itemPath);
@@ -1578,11 +1632,11 @@ export function resolveLessonPlan(value: unknown, options: ResolveLessonPlanOpti
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "widget_state") {
           allowedKeys(action, ["action", "state", "timing", "duration_intent"], itemPath);
-          if (!widget) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this section before widget_state.");
+          if (!widget) fail("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this stage before widget_state.");
           if (typeof action.state !== "string" || action.state.length > SANDBOX_WIDGET_LIMITS.stateName) {
             fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, `Choose a declared state of at most ${SANDBOX_WIDGET_LIMITS.stateName} characters.`);
           }
-          setSandboxWidgetState(widget, "state", action.state, (_, message) => fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
+          setSandboxWidgetState(widget.content, "state", action.state, (_, message) => fail("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
           // Check before OLL replaces the authored action path with a compiled widget alias.
           if (actionTimingRank(action.timing) < widgetWriteRank) {

@@ -24640,6 +24640,7 @@ function completedJsonObjectProperty(source, propertyName) {
 
 // src/provider-schema-budget.ts
 var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
+var VERTEX_SCHEMA_BUDGET_BYTES = 13827;
 function inlinedSchemaBytes(schema) {
   const definitions = schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {};
   const expand = (value, depth) => {
@@ -24651,9 +24652,7 @@ function inlinedSchemaBytes(schema) {
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
-function vertexBootstrapSchema(schema) {
-  const ordered = withJsonPropertyOrdering(schema);
-  if (inlinedSchemaBytes(ordered) <= PROVIDER_SCHEMA_BUDGET_BYTES) return ordered;
+function withBootstrapOrdering(schema) {
   const properties = schema.properties;
   if (!properties) return schema;
   const course = properties.course;
@@ -24661,10 +24660,19 @@ function vertexBootstrapSchema(schema) {
   if (course?.properties) {
     compact.properties = { ...properties, course: { ...course, propertyOrdering: Object.keys(course.properties) } };
   }
-  if (inlinedSchemaBytes(compact) <= PROVIDER_SCHEMA_BUDGET_BYTES) return compact;
-  if (course?.properties) {
+  return compact;
+}
+function vertexBootstrapSchema(schema, budget = PROVIDER_SCHEMA_BUDGET_BYTES) {
+  const ordered = withJsonPropertyOrdering(schema);
+  if (inlinedSchemaBytes(ordered) <= budget) return ordered;
+  if (budget < PROVIDER_SCHEMA_BUDGET_BYTES && inlinedSchemaBytes(schema) > budget) {
+    throw new RangeError(`Bootstrap schema exceeds the ${budget}-byte Vertex budget before ordering`);
+  }
+  const compact = withBootstrapOrdering(schema);
+  if (inlinedSchemaBytes(compact) <= budget) return compact;
+  if (compact.properties !== schema.properties) {
     const courseOnly = { ...schema, properties: compact.properties };
-    if (inlinedSchemaBytes(courseOnly) <= PROVIDER_SCHEMA_BUDGET_BYTES) return courseOnly;
+    if (inlinedSchemaBytes(courseOnly) <= budget) return courseOnly;
   }
   return schema;
 }
@@ -26188,7 +26196,7 @@ async function callStreamingBootstrapModel(client, request) {
   const providerName = providerLabel(provider);
   const orderedRequest = request.responseSchema ? {
     ...request,
-    responseSchema: vertexBootstrapSchema(request.responseSchema)
+    responseSchema: vertexBootstrapSchema(request.responseSchema, request.vertexSchemaBudgetBytes)
   } : request;
   const requestBody = structuredModelRequestBody(client, orderedRequest, thinkingLevel);
   const diagnostics = orderedRequest.responseSchema ? schemaDiagnostics(orderedRequest.responseSchema) : { sha256: "none", bytes: 0 };
@@ -27506,6 +27514,7 @@ async function main() {
         sandbox_widgets_enabled: input.sandbox_widgets_enabled,
         offered_recipes: componentScope.picked.map(({ component }) => component)
       };
+      const vertexSchemaBudgetBytes = lessonInput.sandbox_widgets_enabled ? VERTEX_SCHEMA_BUDGET_BYTES : void 0;
       stageLog({
         stage: "lesson-plan-generation",
         turn_id: input.turn_id,
@@ -27516,7 +27525,7 @@ async function main() {
         // answered without a call).
         ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
-          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema) : schema;
+          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema, vertexSchemaBudgetBytes) : schema;
           return { component_scope: { ...componentScope, ...outgoing ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(outgoing) } : {} } };
         })()
       });
@@ -27527,6 +27536,7 @@ async function main() {
           systemPrompt: request.system_prompt,
           prompt: request.prompt,
           responseSchema: request.response_schema,
+          vertexSchemaBudgetBytes,
           lessonPlanPart: request.part,
           lessonPlanSection: request.section,
           lessonPlanAttempt: request.attempt,

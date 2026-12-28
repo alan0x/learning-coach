@@ -23604,9 +23604,19 @@ function readSandboxWidgetMessage(data2) {
   const message = data2;
   if (message.v !== 1 || !Object.hasOwn(message, "type") || !Object.hasOwn(message, "v"))
     return void 0;
-  const count3 = Object.keys(message).length;
+  const count3 = Reflect.ownKeys(message).length;
   if (message.type === "oll:ready" && count3 === 2)
     return { type: "oll:ready", v: 1 };
+  if (message.type === "oll:play") {
+    if (count3 === 2)
+      return { type: "oll:play", v: 1 };
+    if (count3 === 3 && Object.hasOwn(message, "duration")) {
+      const { duration } = message;
+      if (duration === "brief" || duration === "normal" || duration === "extended") {
+        return { type: "oll:play", v: 1, duration };
+      }
+    }
+  }
   if (message.type === "oll:error" && count3 === 3 && Object.hasOwn(message, "message") && typeof message.message === "string" && message.message.length <= SANDBOX_WIDGET_LIMITS.errorMessage) {
     return { type: "oll:error", v: 1, message: message.message };
   }
@@ -44212,7 +44222,7 @@ var ScriptCheck = class {
     }
     const posted = readSandboxWidgetMessage(data2);
     if (!posted || node.arguments.length !== 2 || literalText(node.arguments[1]) !== "*")
-      this.report("message", "Expected oll:ready or oll:error with version 1", node);
+      this.report("message", "Expected oll:ready, oll:play or oll:error with version 1", node);
     if (posted?.type === "oll:ready")
       this.ready = true;
   }
@@ -53789,6 +53799,30 @@ var LESSON_PLAN_TIMINGS = ["before_speech", "during_speech", "after_speech"];
 function actionTimingRank(timing) {
   return LESSON_PLAN_TIMINGS.indexOf(timing ?? "during_speech");
 }
+function joinsVisualStage(role, placement, widgetSection, earlierSections, groupVisualSection, capability2) {
+  if (capability2 && LESSON_PLAN_CAPABILITY_REGISTRY[capability2]?.output_kinds.length > 1) return false;
+  if (placement?.relation !== "right_of" || role !== "supporting_visual" && role !== "comparison_visual") return false;
+  const anchor = placement.reference;
+  if (anchor?.source === "active_widget") return true;
+  if (anchor?.source !== "reusable" || anchor.section < widgetSection) return false;
+  const section = earlierSections[anchor.section - 1];
+  const item = section?.reusable_items?.[anchor.item - 1];
+  if (item?.kind === "group") return (groupVisualSection?.(anchor.section, anchor.item) ?? 0) >= widgetSection;
+  return item?.kind === "board_item" && (role === "supporting_visual" || item.board_kind === "visual" || item.board_kind === "image");
+}
+function opensVisualStage(moments, widgetSection, earlierSections, groupVisualSection) {
+  return moments.some((moment) => {
+    const actions = moment?.actions;
+    return Array.isArray(actions) && actions.some((action) => action?.action === "create" && (action.kind === "sandbox_widget" || (action.kind === "visual" || action.kind === "image") && !joinsVisualStage(
+      action.role,
+      action.placement,
+      widgetSection,
+      earlierSections,
+      groupVisualSection,
+      action.kind === "visual" ? action.content?.capability : void 0
+    )));
+  });
+}
 function lessonResult(value2) {
   if (!value2 || typeof value2 !== "object" || Array.isArray(value2)) return void 0;
   const { kind, line } = value2;
@@ -54029,8 +54063,12 @@ function cardCapabilityAt(sections, value2) {
   return void 0;
 }
 var orList = (names) => names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names.join("");
-function validateReference(value2, path2) {
+function validateReference(value2, path2, presentation = false) {
   const ref2 = record10(value2, path2);
+  if (presentation && ref2.source === "active_widget") {
+    allowedKeys(ref2, ["source"], path2);
+    return { source: "active_widget" };
+  }
   const part = ref2.part === void 0 ? void 0 : validatePart(ref2.part, `${path2}.part`);
   if (ref2.source === "local_board_item" || ref2.source === "local_connection" || ref2.source === "local_group") {
     allowedKeys(ref2, ["source", "moment", "item", "part"], path2);
@@ -54060,13 +54098,13 @@ function validateReference(value2, path2) {
   }
   fail3("LESSON_PLAN_REFERENCE", `${path2}.source`, "unsupported reference source");
 }
-function validatePlacement2(value2, path2) {
+function validatePlacement2(value2, path2, allowWidgetAnchor) {
   const placement = record10(value2, path2);
   allowedKeys(placement, ["relation", "reference", "align", "gap"], path2);
   const relation = placement.relation;
   const relations = /* @__PURE__ */ new Set(["new_region", "below", "above", "left_of", "right_of", "near", "inside", "overlay"]);
   if (typeof relation !== "string" || !relations.has(relation)) fail3("LESSON_PLAN_PLACEMENT", `${path2}.relation`, "unsupported placement relation");
-  const reference = placement.reference === void 0 ? void 0 : validateReference(placement.reference, `${path2}.reference`);
+  const reference = placement.reference === void 0 ? void 0 : validateReference(placement.reference, `${path2}.reference`, allowWidgetAnchor && relation === "right_of");
   if (relation === "new_region" && reference) fail3("LESSON_PLAN_PLACEMENT", `${path2}.reference`, "new_region cannot have a reference");
   if (relation !== "new_region" && !reference) fail3("LESSON_PLAN_PLACEMENT", `${path2}.reference`, "relative placement requires a reference");
   if (placement.align !== void 0 && !["start", "center", "end"].includes(String(placement.align))) fail3("LESSON_PLAN_PLACEMENT", `${path2}.align`, "unsupported alignment");
@@ -54264,6 +54302,7 @@ function resolveLessonPlan(value2, options = {}) {
     });
   });
   let widgetCount = 0;
+  let widget;
   const rawSections = array(root2.sections, "$lessonPlan.sections");
   if (rawSections.length < 1 || rawSections.length > 24) fail3("LESSON_PLAN_SECTIONS", "$lessonPlan.sections", "expected 1 to 24 sections");
   const locals = /* @__PURE__ */ new Map();
@@ -54273,10 +54312,13 @@ function resolveLessonPlan(value2, options = {}) {
   const requiredVisualNumberUses = [];
   const cardMovedNumbers2 = /* @__PURE__ */ new Set();
   const resolvedSections = [];
-  const resolveReference = (raw, path2, sectionIndex, momentIndex) => {
-    const ref2 = validateReference(raw, path2);
+  const resolveReference = (raw, path2, sectionIndex, momentIndex, presentation = false) => {
+    const ref2 = validateReference(raw, path2, presentation);
     let target;
-    if (ref2.source === "host") {
+    if (ref2.source === "active_widget") {
+      if (!widget) fail3("LESSON_PLAN_REFERENCE", path2, "No active widget in this stage.");
+      target = widget.target;
+    } else if (ref2.source === "host") {
       target = hosts.get(ref2.reference);
       if (!target) fail3("LESSON_PLAN_HOST_REFERENCE", path2, "host reference is unavailable");
     } else if (ref2.source === "reusable") {
@@ -54340,7 +54382,12 @@ function resolveLessonPlan(value2, options = {}) {
     const rawMoments = array(section.moments, `${path2}.moments`);
     if (rawMoments.length < 1 || rawMoments.length > 12) fail3("LESSON_PLAN_MOMENTS", `${path2}.moments`, "expected 1 to 12 moments");
     const resolvedMoments = [];
-    let widget;
+    if (widget && opensVisualStage(
+      rawMoments,
+      widget.section,
+      rawSections.slice(0, sectionOffset),
+      (section2, item) => reusables.get(reusableKey(section2, item))?.earliestVisualSection
+    )) widget = void 0;
     rawMoments.forEach((rawMoment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${path2}.moments[${momentOffset}]`;
@@ -54404,15 +54451,15 @@ function resolveLessonPlan(value2, options = {}) {
           const kind = action.kind;
           nonEmptyString(action.role, `${itemPath}.role`, 80);
           optionalTiming(action.timing, `${itemPath}.timing`);
-          const placement = validatePlacement2(action.placement, `${itemPath}.placement`);
-          if (placement.reference) resolveReference(placement.reference, `${itemPath}.placement.reference`, sectionIndex, momentIndex);
+          const allowWidgetAnchor = (kind === "visual" || kind === "image") && (action.role === "comparison_visual" || action.role === "supporting_visual");
+          const placement = validatePlacement2(action.placement, `${itemPath}.placement`, allowWidgetAnchor);
+          if (placement.reference) resolveReference(placement.reference, `${itemPath}.placement.reference`, sectionIndex, momentIndex, allowWidgetAnchor);
           const content = validateBoardContent(kind, action.content, `${itemPath}.content`, rawNumbers.length, imageResources.length);
           if (kind === "sandbox_widget") {
-            if (widget || action.reusable_item !== void 0) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write one section-local widget without a reusable slot. Change it with widget_state.");
+            if (widget || action.reusable_item !== void 0) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write at most one new widget per section without a reusable slot. Change it with widget_state.");
             if (++widgetCount > SANDBOX_WIDGET_LIMITS.liveFrames) {
               fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "All interactive frames are in use. Write a native visual or board card.");
             }
-            widget = content;
             widgetWriteRank = actionTimingRank(action.timing);
           }
           if (action.distinct_visual !== void 0) {
@@ -54429,6 +54476,8 @@ function resolveLessonPlan(value2, options = {}) {
           boardItemIndex += 1;
           const id = `section-${pad3(sectionIndex)}-moment-${pad3(momentIndex)}-item-${pad3(boardItemIndex)}`;
           const target = { id, authoringAlias: id, kind: "board_item", boardKind: kind };
+          if (kind === "visual" || kind === "image" || kind === "sandbox_widget") target.earliestVisualSection = sectionIndex;
+          if (kind === "sandbox_widget") widget = { content, target, section: sectionIndex };
           if (kind === "visual") target.capability = content.capability;
           locals.set(localKey(sectionIndex, momentIndex, "board_item", boardItemIndex), target);
           boardItemIds.push(id);
@@ -54468,11 +54517,16 @@ function resolveLessonPlan(value2, options = {}) {
           nonEmptyString(action.label, `${itemPath}.label`, 160);
           const members = array(action.members, `${itemPath}.members`);
           if (members.length === 0) fail3("LESSON_PLAN_GROUP", `${itemPath}.members`, "group requires members");
-          members.forEach((member, index) => resolveReference(member, `${itemPath}.members[${index}]`, sectionIndex, momentIndex));
+          const targets = members.map((member, index) => resolveReference(member, `${itemPath}.members[${index}]`, sectionIndex, momentIndex));
           optionalTiming(action.timing, `${itemPath}.timing`);
           groupIndex += 1;
           const id = `section-${pad3(sectionIndex)}-moment-${pad3(momentIndex)}-group-${pad3(groupIndex)}`;
           const target = { id, authoringAlias: id, kind: "group" };
+          for (const member of targets) {
+            if (member.earliestVisualSection !== void 0) {
+              target.earliestVisualSection = Math.min(target.earliestVisualSection ?? sectionIndex, member.earliestVisualSection);
+            }
+          }
           locals.set(localKey(sectionIndex, momentIndex, "group", groupIndex), target);
           groupIds.push(id);
           assignReusable(action.reusable_item, target, `${itemPath}.reusable_item`);
@@ -54480,12 +54534,12 @@ function resolveLessonPlan(value2, options = {}) {
           allowedKeys(action, ["action", "references", "intent", "timing"], itemPath);
           const refs = array(action.references, `${itemPath}.references`);
           if (refs.length === 0) fail3("LESSON_PLAN_FOCUS", `${itemPath}.references`, "focus requires references");
-          refs.forEach((ref2, index) => resolveReference(ref2, `${itemPath}.references[${index}]`, sectionIndex, momentIndex));
+          refs.forEach((ref2, index) => resolveReference(ref2, `${itemPath}.references[${index}]`, sectionIndex, momentIndex, true));
           nonEmptyString(action.intent, `${itemPath}.intent`, 160);
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "point_at") {
           allowedKeys(action, ["action", "reference", "timing"], itemPath);
-          resolveReference(action.reference, `${itemPath}.reference`, sectionIndex, momentIndex);
+          resolveReference(action.reference, `${itemPath}.reference`, sectionIndex, momentIndex, true);
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "teacher_expression") {
           allowedKeys(action, ["action", "expression", "timing"], itemPath);
@@ -54506,11 +54560,11 @@ function resolveLessonPlan(value2, options = {}) {
           optionalTiming(action.timing, `${itemPath}.timing`);
         } else if (actionKind === "widget_state") {
           allowedKeys(action, ["action", "state", "timing", "duration_intent"], itemPath);
-          if (!widget) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this section before widget_state.");
+          if (!widget) fail3("LESSON_PLAN_SANDBOX_WIDGET", itemPath, "Write sandbox_widget in this stage before widget_state.");
           if (typeof action.state !== "string" || action.state.length > SANDBOX_WIDGET_LIMITS.stateName) {
             fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, `Choose a declared state of at most ${SANDBOX_WIDGET_LIMITS.stateName} characters.`);
           }
-          setSandboxWidgetState(widget, "state", action.state, (_, message) => fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
+          setSandboxWidgetState(widget.content, "state", action.state, (_, message) => fail3("LESSON_PLAN_SANDBOX_WIDGET", `${itemPath}.state`, message));
           optionalTiming(action.timing, `${itemPath}.timing`);
           if (actionTimingRank(action.timing) < widgetWriteRank) {
             fail3(
@@ -75753,12 +75807,12 @@ function compileLessonPlan(value2, options = {}) {
     if (item.part.kind === "index") return `${item.authoring_alias}#part-${pad2(item.part.index)}`;
     fail2("LESSON_PLAN_COMPILER_REFERENCE", path2, "unsupported reference part");
   };
+  let widgetAlias;
   const steps2 = [];
   plan.sections.forEach((section, sectionOffset) => {
     const sectionIndex = sectionOffset + 1;
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     const beats = [];
-    let widgetAlias;
     section.moments.forEach((moment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${sectionPath}.moments[${momentOffset}]`;
@@ -76906,6 +76960,7 @@ function completedJsonObjectProperty(source, propertyName) {
 
 // src/provider-schema-budget.ts
 var PROVIDER_SCHEMA_BUDGET_BYTES = 14e3;
+var VERTEX_SCHEMA_BUDGET_BYTES = 13827;
 function inlinedSchemaBytes(schema) {
   const definitions = schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {};
   const expand = (value2, depth) => {
@@ -76916,6 +76971,16 @@ function inlinedSchemaBytes(schema) {
     return Object.fromEntries(Object.entries(record11).filter(([key]) => key !== "$defs").map(([key, child]) => [key, expand(child, depth)]));
   };
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
+}
+function withBootstrapOrdering(schema) {
+  const properties = schema.properties;
+  if (!properties) return schema;
+  const course = properties.course;
+  const compact = { ...schema, propertyOrdering: Object.keys(properties) };
+  if (course?.properties) {
+    compact.properties = { ...properties, course: { ...course, propertyOrdering: Object.keys(course.properties) } };
+  }
+  return compact;
 }
 
 // src/lesson-plan-schema.ts
@@ -76972,8 +77037,8 @@ function vertexCompatible(value2) {
   }
   return result;
 }
-function withinProviderBudget(schema) {
-  if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) return schema;
+function withinProviderBudget(schema, budget) {
+  if (inlinedSchemaBytes(schema) <= budget) return schema;
   const properties = schema.properties;
   const course = properties?.course?.properties;
   const section = course?.first_section ?? properties?.first_section;
@@ -77012,7 +77077,7 @@ function withinProviderBudget(schema) {
         ...step === "mantissa" ? { modelDecimalOpenRange: object({ mantissa: { type: "integer" }, scale: { enum: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } }, ["mantissa", "scale"]) } : { modelDecimalOpen: object({ mantissa: { type: "integer" }, scale: { type: "integer" } }, ["mantissa", "scale"]) }
       };
     }
-    if (inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES) break;
+    if (inlinedSchemaBytes(schema) <= budget) break;
   }
   return schema;
 }
@@ -77191,23 +77256,84 @@ function widgetFields() {
     }, ["state"])
   };
 }
-function momentFields(schema) {
+function sectionFields(schema) {
   const properties = schema.properties;
   const course = properties.course?.properties;
   const section = course?.first_section ?? properties.first_section ?? schema;
-  const moments = section.properties.moments;
+  return section.properties;
+}
+function momentFields(schema) {
+  const moments = sectionFields(schema).moments;
   return moments.items.properties;
 }
-function widgetOffered(schema) {
-  return Object.hasOwn(momentFields(schema), "sandbox_widget");
+function widgetOffered(schema, field = "sandbox_widget") {
+  return Object.hasOwn(momentFields(schema), field);
 }
-function offerWidget(schema, enabled, streamingBootstrap = false) {
-  if (!enabled) return schema;
+function fixedCreateFields(schema) {
+  const section = sectionFields(schema);
+  return [section.reusable_board_creates, section.course_visual_creates].flatMap((collection) => Object.values(collection?.properties ?? {}).map((slot) => slot.properties));
+}
+function compactMomentRanges(schema) {
+  for (const fields of fixedCreateFields(schema)) fields.moment = { enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
+}
+function fitNativeSchema(schema) {
+  const fits = () => inlinedSchemaBytes(schema) <= VERTEX_SCHEMA_BUDGET_BYTES;
+  if (fits()) return;
+  compactMomentRanges(schema);
+  if (fits()) return;
+  const fixed = fixedCreateFields(schema);
+  for (const fields of fixed) delete fields.timing;
+  if (fits()) return;
+  const moments = momentFields(schema);
+  const visual = moments.visual_creates?.items;
+  const creates = visual ? [...fixed, visual.properties] : fixed;
+  const mergedInputs = new Set(defaultOffer.flatMap((name) => [...LESSON_PLAN_CAPABILITY_REGISTRY[name].required_model_schema_parameters]));
+  for (const { content } of creates) {
+    const { parameters: parameters3 } = content.properties;
+    if (!parameters3?.properties) continue;
+    const properties = parameters3.properties;
+    const keep = Array.isArray(parameters3.required) ? new Set(parameters3.required) : mergedInputs;
+    if (!Object.keys(properties).some((key) => keep.has(key))) continue;
+    for (const key of Object.keys(properties)) if (!keep.has(key)) delete properties[key];
+  }
+  if (fits()) return;
+  const section = sectionFields(schema);
+  for (const key of Object.keys(section)) {
+    if (!["moments", "course_visual_creates", "reusable_board_creates"].includes(key)) delete section[key];
+  }
+  for (const key of Object.keys(moments)) {
+    if (!["narration", "delivery", "math_creates", "note_creates", "visual_creates"].includes(key)) delete moments[key];
+  }
+  if (fits()) return;
+  const trimNested = (node) => {
+    if (node.items) trimNested(node.items);
+    if (!node.properties || !Array.isArray(node.required) || !node.required.length) return;
+    const properties = node.properties;
+    for (const [key, field] of Object.entries(properties)) {
+      if (node.required.includes(key)) trimNested(field);
+      else if (field.type !== "string") delete properties[key];
+    }
+  };
+  for (const { content } of fixed) trimNested(content);
+  if (!fits()) throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$section", "required creates exceed the Vertex schema budget");
+}
+function offerWidget(schema, allowCreate, streamingBootstrap = false, inherited = false) {
+  if (!allowCreate && !inherited) return schema;
+  if (streamingBootstrap) fitNativeSchema(schema);
   const candidate = structuredClone(schema);
-  Object.assign(momentFields(candidate), widgetFields());
+  const fields = widgetFields();
+  Object.assign(momentFields(candidate), allowCreate ? fields : { widget_state: fields.widget_state });
   const compatible = vertexCompatible(candidate);
   const outgoing = streamingBootstrap ? withJsonPropertyOrdering(compatible) : compatible;
-  return inlinedSchemaBytes(outgoing) <= PROVIDER_SCHEMA_BUDGET_BYTES ? compatible : schema;
+  if (inlinedSchemaBytes(outgoing) <= VERTEX_SCHEMA_BUDGET_BYTES) return compatible;
+  if (!inherited) return schema;
+  if (allowCreate) return offerWidget(schema, false, false, true);
+  compactMomentRanges(compatible);
+  if (inlinedSchemaBytes(compatible) <= VERTEX_SCHEMA_BUDGET_BYTES) return compatible;
+  const moments = momentFields(compatible);
+  delete moments.math_marks;
+  delete moments.math_links;
+  return inlinedSchemaBytes(compatible) <= VERTEX_SCHEMA_BUDGET_BYTES ? compatible : schema;
 }
 function coerceWidgetCreate(value2, path2) {
   return coerceModelNumbers(value2, widgetFields().sandbox_widget, path2);
@@ -77504,8 +77630,10 @@ function relaxationLevel(schema) {
   return definitions.modelDecimalOpen ? 2 : definitions.modelDecimalOpenRange ? 1 : 0;
 }
 var NO_FIRST_REQUEST_EXTRAS = { thinking: false, practice: false };
-function firstRequestContinues(build) {
-  const fits = (schema, than) => relaxationLevel(schema) <= relaxationLevel(than) && inlinedSchemaBytes(schema) <= PROVIDER_SCHEMA_BUDGET_BYTES;
+function firstRequestContinues(widgets, shape) {
+  const budget = widgets ? VERTEX_SCHEMA_BUDGET_BYTES : PROVIDER_SCHEMA_BUDGET_BYTES;
+  const build = (surface2, extras) => withinProviderBudget(vertexCompatible(shape(surface2, extras)), budget);
+  const fits = (schema, than) => relaxationLevel(schema) <= relaxationLevel(than) && inlinedSchemaBytes(widgets ? withBootstrapOrdering(schema) : schema) <= budget;
   const without = build(NO_MATH_SURFACE, NO_FIRST_REQUEST_EXTRAS), withIt = build({ continues: true, marks: false }, NO_FIRST_REQUEST_EXTRAS);
   const surface = fits(withIt, without) ? { continues: true, marks: false } : NO_MATH_SURFACE;
   const decided = surface.continues ? withIt : without;
@@ -77519,41 +77647,41 @@ function buildLessonPlanBootstrapJsonSchema(requestPartCount = 0, offered = defa
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return offerWidget(firstRequestContinues((surface, extras) => {
-    return withinProviderBudget(vertexCompatible(object({
+  return offerWidget(firstRequestContinues(sandboxWidgets, (surface, extras) => {
+    return object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface, extras.thinking)
-    }, ["outline", "first_section"])));
+    }, ["outline", "first_section"]);
   }), sandboxWidgets, true);
 }
 function buildLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer, sandboxWidgets = false) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return offerWidget(firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues(sandboxWidgets, (surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface, extras.thinking)
     }, ["outline", "first_section"]);
     course.nullable = true;
-    return withinProviderBudget(vertexCompatible(object({
+    return object({
       disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
       learner_response: string(480),
       course
-    }, ["disposition", "learner_response", "course"])));
+    }, ["disposition", "learner_response", "course"]);
   }), sandboxWidgets, true);
 }
 function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0, offered = defaultOffer, sandboxWidgets = false) {
   if (!Number.isInteger(requestPartCount) || requestPartCount < 0 || requestPartCount > 64) {
     throw new LessonPlanError("LESSON_PLAN_REQUEST_COVERAGE", "$requestPartCount", "expected an integer from 0 to 64");
   }
-  return offerWidget(firstRequestContinues((surface, extras) => {
+  return offerWidget(firstRequestContinues(sandboxWidgets, (surface, extras) => {
     const course = object({
       outline: lessonPlanOutlineShapeJsonSchema(requestPartCount, [], offered, extras.practice),
       first_section: lessonPlanSectionDraftShapeJsonSchema(bootstrapPermissiveOutline(offered), 1, true, void 0, void 0, void 0, surface, extras.thinking)
     }, ["outline", "first_section"]);
     course.nullable = true;
-    return withinProviderBudget(vertexCompatible(object({
+    return object({
       disposition: { enum: ["generate_lesson", "clarify", "ignore"] },
       learner_response: string(480),
       image_observation: object({
@@ -77562,7 +77690,7 @@ function buildCameraLessonPlanAdmissionBootstrapJsonSchema(requestPartCount = 0,
         uncertainties: { type: "array", maxItems: 12, items: string(480) }
       }, ["readability", "observed_content", "uncertainties"]),
       course
-    }, ["disposition", "learner_response", "image_observation", "course"])));
+    }, ["disposition", "learner_response", "image_observation", "course"]);
   }), sandboxWidgets, true);
 }
 function buildCameraLessonPlanAdmissionOutlineJsonSchema(requestPartCount = 0, excluded = [], offered = defaultOffer) {
@@ -77769,7 +77897,7 @@ function strictPlotPoints(schema, numberNames) {
   };
   return visit(schema);
 }
-function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions, sandboxWidgets = false) {
+function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allowedNumberIndexes, taskNumberIndexes, cardPositions, allowCreate = false, inheritedWidget = false, atCapacity = false) {
   const numberCount = outlineShape(outlineValue).numbers?.length ?? 0;
   const build = (surface) => {
     const shape = lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, false, allowedNumberIndexes, taskNumberIndexes, cardPositions, surface);
@@ -77779,8 +77907,11 @@ function buildLessonPlanSectionDraftJsonSchema(outlineValue, sectionIndex, allow
     };
   };
   const on = build({ continues: true, marks: sectionIndex >= 2 }), off = build(NO_MATH_SURFACE);
-  const schema = [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= PROVIDER_SCHEMA_BUDGET_BYTES) ?? off.plain;
-  return offerWidget(schema, sandboxWidgets);
+  const widgetsEnabled = allowCreate || inheritedWidget || atCapacity;
+  const budget = widgetsEnabled ? VERTEX_SCHEMA_BUDGET_BYTES : PROVIDER_SCHEMA_BUDGET_BYTES;
+  const schema = [on.strict, off.strict, on.plain].find((candidate) => inlinedSchemaBytes(candidate) <= budget) ?? off.plain;
+  if (widgetsEnabled) fitNativeSchema(schema);
+  return offerWidget(schema, allowCreate && !atCapacity, false, sectionIndex > 1 && inheritedWidget);
 }
 function lessonPlanSectionDraftShapeJsonSchema(outlineValue, sectionIndex, bootstrapPermissive = false, suppliedNumberIndexes, suppliedTaskNumberIndexes, suppliedCardPositions, surface = NO_MATH_SURFACE, thinkingQuestion = false) {
   const outline = outlineShape(outlineValue);
@@ -78240,12 +78371,22 @@ var MATH_CONTINUES_LINE = "- math_creates \u7684 continues \u4E3A true \u8868\u7
 var MATH_MARKS_LINE = "- math_marks \u5728\u9ED1\u677F\u4E0A\u7684\u4E00\u884C\u516C\u5F0F\u91CC\u5708\u51FA\u3001\u5212\u51FA\u6216\u6846\u51FA\u4E00\u6BB5\uFF1Aline \u662F\u90A3\u4E00\u884C\u7684\u4EE3\u53F7\uFF08\u4E4B\u524D\u5404\u8282\u7684\u884C\u89C1 earlier_math_lines\uFF0Clast \u662F\u6700\u8FD1\u5199\u4E0B\u7684\u4E00\u884C\uFF0C\u672C\u8282\u65B0\u5199\u7684\u516C\u5F0F\u6309\u4E66\u5199\u987A\u5E8F\u63A5\u7740\u7528 next_handle \u8D77\u7684\u5B57\u6BCD\uFF09\uFF0Ctext \u662F\u90A3\u4E00\u6BB5\u5728\u8BE5\u884C LaTeX \u91CC\u7684\u539F\u6587\uFF0Cnth \u662F\u7B2C\u51E0\u5904\uFF08\u4E0D\u5199\u4E3A\u7B2C 1 \u5904\uFF09\uFF0Cstyle \u662F loop\u3001underline \u6216 box\uFF0Clabel \u662F\u51E0\u4E2A\u5B57\u7684\u7B80\u77ED\u8BF4\u660E\u3002";
 var MATH_LINKS_LINE = "- math_links \u7528\u4E00\u6761\u5F27\u7EBF\u8FDE\u8D77\u4E24\u884C\u516C\u5F0F\u91CC\u7684\u4E24\u6BB5\uFF1Afrom \u548C to \u7684\u5199\u6CD5\u540C math_marks\uFF0Clabel \u662F\u51E0\u4E2A\u5B57\u7684\u7B80\u77ED\u8BF4\u660E\u3002";
 var WIDGET_CHOICE = "\u539F\u751F\u516C\u5F0F\u3001\u6570\u8F74\u3001\u51FD\u6570\u56FE\u3001\u6570\u636E\u56FE\u3001\u5206\u6570\u6A21\u578B\u3001\u5341\u8FDB\u5236/\u4F4D\u503C\u8868\u3001\u5E38\u89C4\u51E0\u4F55\u56FE\u4F18\u5148\uFF0C\u66F4\u5FEB\u66F4\u5C0F\u66F4\u4E00\u81F4\u3002\u4EC5\u539F\u751F\u4E0D\u8DB3\u65F6\u7528 sandbox_widget \u6F14\u793A\u52FE\u80A1\u62FC\u56FE\u3001\u9762\u79EF\u5207\u79FB\u3001\u51F8\u900F\u955C\u5149\u8DEF\u3001\u7B80\u5355\u7535\u8DEF\u3001\u629B\u5C04\u6216\u76F8\u9047\u8FD0\u52A8\u7B49\u81EA\u5B9A\u4E49\u4EA4\u4E92\u3002";
+var WIDGET_DURATION = "\u591A\u6B65\u6F14\u793A\u6216\u6A21\u62DF\u7684 widget_state.duration_intent \u7528 normal\uFF083.2\u79D2\uFF09\u6216 extended\uFF085.4\u79D2\uFF09\uFF0C\u5FEB\u901F\u5207\u6362\u624D\u7528 brief\uFF081.8\u79D2\uFF09\u3002";
+var WIDGET_STATE_GUIDANCE = [
+  WIDGET_DURATION,
+  "\u8BA9\u5B66\u751F\u5148\u731C\u4E00\u731C\u65F6\u9690\u85CF\u7B54\u6848\uFF0C\u95EE\u5B8C\u518D\u7528 after_speech \u6216\u4E0B\u4E00\u62CD\u7684 during_speech \u63ED\u6653\uFF0C\u4E25\u7981\u5728\u63D0\u95EE\u8FD9\u62CD\u7528 before_speech \u63ED\u6653\u7B54\u6848\uFF0C\u53EF\u7528\u5B83\u63D0\u524D\u9690\u85CF\u7B54\u6848\u3002",
+  "\u6309\u5E74\u7EA7\u9009\u8BCD\u548C\u7B26\u53F7\uFF0C\u5148\u8BB2\u6E05\u4E3A\u4EC0\u4E48\uFF0C\u518D\u7ED9\u7ED3\u8BBA\u3002\u65C1\u767D\u3001\u677F\u4E66\u548C\u56FE\u793A\u7684\u6570\u5B57\u987B\u4E00\u81F4\uFF0C\u52A8\u753B\u4ECE\u4E0A\u4E00\u72B6\u6001\u7684\u7EC8\u503C\u63A5\u7EED\u3002"
+].join("\n");
 var WIDGET_GUIDANCE = [
   "sandbox_widget.content.html \u53EA\u80FD\u5199 HTML \u7247\u6BB5\uFF1A<style>...</style><svg>...</svg><div>...</div><script>...</script>\u3002\u64AD\u653E\u5668\u63D0\u4F9B\u6587\u6863\u5916\u58F3\uFF0C\u7EDD\u4E0D\u80FD\u5199 <!DOCTYPE>\u3001<html>\u3001<head> \u6216 <body>\u3002",
   WIDGET_CHOICE,
   "\u6BCF\u8282\u81F3\u591A\u4E00\u4E2A\uFF0C\u76EE\u7684\u5199\u5165\u672C\u8282 purpose\uFF0C\u72EC\u7ACB\u4E8E course_visuals \u548C numbers\u3002\u9996\u6B21\u5728 moment.sandbox_widget.content \u5199 title\u3001html\u30012\u20135 \u4E2A states\uFF08name \u552F\u4E00\uFF0C\u5339\u914D [a-z][a-z0-9_]{0,31}\uFF1Bshows \u4E3A\u753B\u9762\u5931\u6548\u65F6\u4ECD\u80FD\u8BB2\u6E05\u7684\u4E00\u53E5\u8BDD\uFF0C\u4E0E\u6807\u9898\u5747\u5355\u884C\u226480\u5B57\uFF09\u3001\u521D\u59CB state\uFF0C\u7701\u7565 progress\u3002\u540E\u7EED moment.widget_state.state \u9009\u5DF2\u58F0\u660E\u540D\u5B57\uFF0Ctiming \u5BF9\u9F50\u65C1\u767D\u3002\u4EC5\u89C2\u5BDF\u63A2\u7D22\uFF0C\u7981\u51FA\u9898\u3001\u9A8C\u7B54\u6848\u3001\u8BC4\u5206\u3002",
+  "\u65C1\u767D\u8BA9\u5B66\u751F\u300C\u5148\u731C\u4E00\u731C\u300D\u65F6\uFF0C\u521D\u59CB\u72B6\u6001\u548C\u5F53\u524D\u72B6\u6001\u90FD\u987B\u9690\u85CF\u4F1A\u6CC4\u9732\u7B54\u6848\u7684\u8BFB\u6570\u3002\u95EE\u5B8C\u518D\u7528 widget_state \u63ED\u6653\uFF0C\u653E\u5728\u63D0\u95EE\u8FD9\u62CD\u7684 after_speech \u6216\u4E0B\u4E00\u62CD\u7684 during_speech\uFF0C\u4E25\u7981\u5728\u63D0\u95EE\u8FD9\u62CD\u7528 before_speech \u63ED\u6653\u3002",
+  "\u65C1\u767D\u3001\u677F\u4E66\u548C\u56FE\u793A\u4E25\u683C\u6309\u5E74\u7EA7\u9009\u8BCD\u548C\u7B26\u53F7\u3002\u5C0F\u5B66\u4F4E\u4E2D\u5E74\u7EA7\u4E0D\u7528\u672A\u5B66\u7684 k\u3001A\u3001B \u6216\u96C6\u5408\u672F\u8BED\uFF0C\u4E03\u5E74\u7EA7\u907F\u514D f(x)\u3001d(x,a)\u3001\u2208\u3001min\u3002\u50CF\u8001\u5E08\u4E00\u6837\u4EB2\u5207\u5730\u8BF4\u300C\u6570\u6570\u8FD9\u4E9B\u5706\u7247\u300D\uFF0C\u522B\u8BF4\u300C\u6BCF\u679A\u5706\u5F62\u5FBD\u7AE0\u300D\u300C\u5168\u7B49\u4E09\u89D2\u5F62\u526F\u672C\u300D\u300C\u9762\u79EF\u9501\u6B7B\u300D\u3002",
+  "\u522B\u4ECE\u52A8\u753B\u76F4\u63A5\u8DF3\u5230\u300C\u6240\u4EE5\uFF0B\u516C\u5F0F\u300D\u3002\u5148\u8BB2\u4E3A\u4EC0\u4E48\u80FD\u8FD9\u6837\u7B97\u3001\u4E3A\u4EC0\u4E48\u753B\u8FD9\u6761\u8F85\u52A9\u7EBF\u3001\u4EC0\u4E48\u6761\u4EF6\u4E0B\u4F1A\u5931\u6548\u3002\u533A\u5206\u4E0D\u53D8\u91CF\u548C\u6781\u9650\uFF0C\u5982\u628A\u5706\u7B49\u5206\u6210\u8D8A\u591A\u6247\u5F62\uFF0C\u4EA4\u9519\u62FC\u51FA\u7684\u5F62\u72B6\u8D8A\u63A5\u8FD1\u957F\u65B9\u5F62\uFF0C\u9762\u79EF\u59CB\u7EC8\u4E0D\u53D8\u3002",
+  "\u9010\u62CD\u6838\u5BF9\u65C1\u767D\u3001\u677F\u4E66\u548C\u56FE\u793A\uFF0C\u6570\u5B57\u3001\u989C\u8272\u3001\u89C4\u5219\u6761\u6570\u548C\u53C2\u6570\u91CD\u7F6E\u987B\u5B8C\u5168\u4E00\u81F4\uFF08\u5982\u5148\u628A A \u8C03\u56DE 1 \u518D\u6539 \u03C9\uFF09\u3002\u8FDE\u7EED widget_state \u52A8\u753B\u4ECE\u4E0A\u4E00\u72B6\u6001\u7684\u7EC8\u503C\u8D77\u6B65\uFF0C\u4E0D\u80FD\u8DF3\u56DE\u8D77\u70B9\u3002",
   "\u65C1\u767D\u7528\u300C\u8FD9\u4E2A\u4E92\u52A8\u56FE\u793A\u300D\u300C\u4E0A\u65B9\u6F14\u793A\u300D\uFF0C\u4E0D\u5047\u8BBE\u5DE6\u53F3\u5E03\u5C40\u3002\u7247\u6BB5\u8FDC\u4F4E\u4E8E32768 UTF-8\u5B57\u8282\u3001512\u5143\u7D20\u300132\u76D1\u542C\u5668\u30016000 AST\u8282\u70B9\u3002\u7981\u5916\u94FE\u3001CDN\u3001\u8054\u7F51\u3001\u5B58\u50A8\u3001\u8BA1\u65F6\u5668\u3001\u968F\u673A\u3001\u9012\u5F52\u3002",
-  "\u6309310px\u9AD8\u6392\u7248\uFF0C313px\u5185\u65E0\u88C1\u5207\u3002html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} \u5E95\u680F\u542B\u6807\u7B7E\u548C\u63A7\u4EF6\u226440px\u3002\u7981\u52A8\u753B\u3001\u8FC7\u6E21\u3001box-shadow\u3001filter\u3001drop-shadow\u3002",
+  "\u6309310px\u9AD8\u6392\u7248\uFF0C313px\u5185\u65E0\u88C1\u5207\u3002html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} \u5E95\u680F\u542B\u6807\u7B7E\u548C\u63A7\u4EF6\u226440px\u3002\u7981 CSS animation/transition\u3001box-shadow\u3001filter\u3001drop-shadow\u3002",
   "\u8BA1\u6570\u548C\u5E94\u7528\u9898\u4F18\u5148\u7528\u7B80\u6D01\u7684\u6241\u5E73\u51E0\u4F55\u6807\u8BB0\u3001\u5FBD\u7AE0\u6216\u5361\u7247\uFF0C\u914D\u6E05\u6670\u8BA1\u6570\u5668\uFF0C\u907F\u514D\u7528 SVG \u7C97\u7565\u624B\u7ED8\u52A8\u7269\u6216\u4EBA\u7269\u3002",
   "\u9759\u6001\u5199\u597D<svg viewBox>\u5185\u5168\u90E8\u56FE\u5F62\u548C\u6807\u7B7E\u53CAid\uFF0C\u6309id\u53D6\u5143\u7D20\uFF0C\u7528\u5B57\u9762\u91CF\u5C5E\u6027\u540D\u548CtextContent\u66F4\u65B0\u3002\u7981\u7528\u52A8\u6001\u6807\u7B7E\u540DcreateElementNS(NS,tag)\u3002JS \u4E25\u7981\u8BBF\u95EE .style \u6216 .classList\u3002\u663E\u9690\u793A\u4F8B\uFF08\u524D\u4E24\u9879\u4E3ASVG\uFF0Chint\u4E3AHTML\uFF0Cshow\u4E3A\u5E03\u5C14\u503C\uFF09\uFF1A",
   "label.setAttribute('visibility',show?'visible':'hidden'); point.setAttribute('opacity',show?1:0);",
@@ -78258,8 +78399,34 @@ var WIDGET_GUIDANCE = [
   "let drag=false; svg.addEventListener('pointerdown',()=>{drag=true});",
   "window.addEventListener('pointermove',e=>{if(drag){const r=svg.getBoundingClientRect();move((e.clientX-r.left)/r.width)}});",
   "const stop=()=>{drag=false}; window.addEventListener('pointerup',stop); window.addEventListener('pointercancel',stop);",
-  "\u4EC5\u4E00\u4E2A\u65E0\u5C5E\u6027<script>\uFF0C\u7528 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) \u6309\u767D\u677F\u8FDB\u5EA60\u20131\u91CD\u753B\u5404\u72B6\u6001\uFF0C\u6700\u540E parent.postMessage({type:'oll:ready',v:1},'*')\u3002"
+  "\u4EC5\u4E00\u4E2A\u65E0\u5C5E\u6027<script>\uFF0C\u7528 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) \u9010\u5E27\u91CD\u753B\uFF0C\u6700\u540E parent.postMessage({type:'oll:ready',v:1},'*')\u3002",
+  "\u52A8\u6001\u8FC7\u7A0B\u5FC5\u987B\u5728 draw(state,progress) \u4E2D\u6309\u767D\u677F\u4E0B\u53D1\u7684 progress\uFF080\u21921\uFF0C\u9ED8\u8BA41\uFF0C\u53D6 const p=progress??1\uFF09\u4ECE\u8FD0\u52A8\u8D77\u70B9\u5E73\u6ED1\u63D2\u503C\u5230\u8BE5\u72B6\u6001\u7684\u76EE\u6807\uFF0C\u52FF\u76F4\u63A5\u8DF3\u5230\u7EC8\u70B9\u3002\u5982\u5C0F\u7403\u4E0B\u843D\u4E0E\u76F4\u65B9\u56FE\u67F1\u589E\u957F\u3001\u62FC\u5757\u5E73\u79FB\u65CB\u8F6C\u3001\u5272\u7EBF\u903C\u8FD1\u5207\u7EBF\u3001\u70B9\u6216\u66F2\u7EBF\u968F\u53C2\u6570\u626B\u8FC7\u3002",
+  WIDGET_DURATION,
+  "\u8FC7\u7A0B\u6216\u6A21\u62DF\u53EF\u5728\u5E95\u680F\u52A0\u300C\u6F14\u793A\u300D\u300C\u653E\u7403\u300D\u5C0F\u6309\u94AE\uFF0C\u70B9\u51FB\u8C03\u7528 parent.postMessage({type:'oll:play',v:1},'*')\uFF08\u53EF\u52A0 duration:'normal' \u6216 'extended'\uFF09\uFF0C\u7531\u767D\u677F\u91CD\u64AD 0\u21921\uFF0C\u7981\u7528\u8BA1\u65F6\u5668\u3002"
 ].join("\n");
+function widgetPromptText(text8) {
+  const tag = /<\/?(?:a|b|br|code|div|em|font|h[1-6]|hr|i|img|li|ol|p|pre|script|span|strong|style|sub|sup|svg|table|tbody|td|th|tr|u|ul|iframe|object|embed|form|input|button|label|select|textarea|meta|link|head|body|html|section|article|header|footer|nav|main|figure|figcaption|canvas|video|audio|source|details|summary|mark|small|del|ins|blockquote|q|cite|abbr|time|dl|dt|dd|path|rect|circle|line|polygon|polyline|ellipse|g|text|tspan|defs|use)\b[^>]*>/gi;
+  return text8.replace(/<!--[\s\S]*?-->/g, "").replace(/<[!?][^>]*>/g, "").replace(tag, "").trim();
+}
+function widgetPrefix(outline, drafts) {
+  let retained = 0;
+  let widgetSection = 0;
+  let active;
+  for (const [index, { moments }] of drafts.entries()) {
+    if (active && opensVisualStage(moments, widgetSection, outline.sections.slice(0, index))) active = void 0;
+    for (const moment of moments) {
+      for (const action of [...moment.actions].sort((a, b) => actionTimingRank(a.timing) - actionTimingRank(b.timing))) {
+        if (action.action === "create" && action.kind === "sandbox_widget") {
+          retained++;
+          widgetSection = index + 1;
+          const { title, state, states } = action.content;
+          active = { title: widgetPromptText(title), state, states: states.map(({ name, shows }) => ({ name, shows: widgetPromptText(shows) })) };
+        } else if (active && action.action === "widget_state") active.state = action.state;
+      }
+    }
+  }
+  return { retained, active, widgetSection };
+}
 function withWidgetGuidance(prompt, enabled, outlineOnly = false) {
   if (!enabled) return prompt;
   return prompt.replace("\u672C\u8BFE\u6CA1\u6709\u53EF\u7528\u7684\u4EA4\u4E92\u753B\u9762", "\u672C\u8BFE\u6CA1\u6709\u53EF\u7528\u7684\u539F\u751F\u4EA4\u4E92\u753B\u9762") + "\n" + (outlineOnly ? WIDGET_CHOICE + "\u4EC5\u5728\u672C\u8282 purpose \u63CF\u8FF0\u6F14\u793A\uFF0C\u4E0D\u5360 course_visuals \u6216 numbers\u3002" : WIDGET_GUIDANCE);
@@ -78522,9 +78689,9 @@ function parseModelJson(raw, label2) {
     );
   }
 }
-function errorFeedback(error, widgets) {
+function errorFeedback(error, allowCreate, allowState = allowCreate) {
   const message = error instanceof Error ? error.message : String(error);
-  if (!widgets && /sandbox_widget|widget_state/iu.test(message)) {
+  if (!allowCreate && /sandbox_widget/iu.test(message) || !allowState && /widget_state/iu.test(message)) {
     const path2 = error instanceof LessonPlanError ? error.path.match(/^.*?\.moments\[\d+\]/u)?.[0] : void 0;
     return JSON.stringify({ code: "LESSON_PLAN_UNKNOWN_FIELD", path: path2, message: "Unsupported field. Use only the fields offered." });
   }
@@ -78833,15 +79000,16 @@ var modelActionCollections = {
   points: { action: "point_at" },
   animations: { action: "animate" }
 };
+function visualLayout(relation = "primary") {
+  return relation === "primary" ? { role: "main_visual", relation: "new_region" } : { role: `${relation}_visual`, relation: "right_of" };
+}
 function withProgramCreateDefaults(value2, kind, relation) {
   const lowered = { ...value2 };
   if (lowered.role === void 0) {
-    lowered.role = kind === "visual" ? relation === "comparison" ? "comparison_visual" : relation === "supporting" ? "supporting_visual" : "main_visual" : kind === "math" ? "derivation" : "explanation";
+    lowered.role = kind === "visual" ? visualLayout(relation).role : kind === "math" ? "derivation" : "explanation";
   }
   if (lowered.placement === void 0) {
-    lowered.placement = {
-      relation: kind === "visual" ? relation === "supporting" || relation === "comparison" ? "right_of" : "new_region" : "below"
-    };
+    lowered.placement = { relation: kind === "visual" ? visualLayout(relation).relation : "below" };
   }
   return lowered;
 }
@@ -78943,29 +79111,39 @@ function recipeRemovalReason(content) {
 function isExecutableProcessDiagram(content) {
   return recipeRemovalReason(content) === void 0;
 }
-function rebuildCreatePlacements(outline, drafts) {
-  const latestReusableBefore = (sectionNumber) => {
-    for (let section = sectionNumber - 1; section >= 1; section -= 1) {
-      const items = outline.sections[section - 1]?.reusable_items ?? [];
-      for (let item = items.length; item >= 1; item -= 1) {
-        if (items[item - 1]?.kind === "board_item") {
-          return { source: "reusable", section, item };
-        }
-      }
+function latestReusableBefore(outline, sectionNumber) {
+  for (let section = sectionNumber - 1; section >= 1; section -= 1) {
+    const items = outline.sections[section - 1]?.reusable_items ?? [];
+    for (let item = items.length; item >= 1; item -= 1) {
+      if (items[item - 1]?.kind === "board_item") return { source: "reusable", section, item };
     }
-    return void 0;
-  };
+  }
+}
+function widgetStageForSection(outline, section, widgetSection, retained) {
+  const anchors = /* @__PURE__ */ new Map();
+  let inherits = true;
+  for (const visual of outline.course_visuals ?? []) {
+    if (visual.create_section !== section) continue;
+    const related = visual.related_visual && outline.course_visuals?.[visual.related_visual - 1];
+    const { role, relation } = visualLayout(visual.relation);
+    const reference = related && related.create_section < section && retained.has(`${related.create_section}:${related.reusable_item}`) ? { source: "reusable", section: related.create_section, item: related.reusable_item } : void 0;
+    if (reference) anchors.set(visual.reusable_item, reference);
+    if (!joinsVisualStage(role, { relation, reference }, widgetSection, outline.sections, void 0, visual.capability)) inherits = false;
+  }
+  return { anchors, inherits };
+}
+function rebuildCreatePlacements(outline, drafts) {
+  let hasEarlierWidget = false;
   drafts.forEach((section, sectionOffset) => {
-    let latestBoardReference = latestReusableBefore(sectionOffset + 1);
+    let latestBoardReference = latestReusableBefore(outline, sectionOffset + 1);
     section.moments.forEach((moment, momentOffset) => {
       let boardItem = 0;
       for (const action of moment.actions) {
         if (action.action !== "create") continue;
         const requestedRelation = action.placement?.relation ?? "new_region";
-        action.placement = requestedRelation !== "new_region" && latestBoardReference ? {
-          relation: requestedRelation,
-          reference: structuredClone(latestBoardReference)
-        } : { relation: "new_region" };
+        const reference = action.placement?.reference;
+        const anchor = hasEarlierWidget && requestedRelation === "right_of" && (reference?.source === "reusable" || reference?.source === "active_widget") ? reference : latestBoardReference;
+        action.placement = requestedRelation !== "new_region" && anchor ? { relation: requestedRelation, reference: structuredClone(anchor) } : { relation: "new_region" };
         boardItem += 1;
         latestBoardReference = {
           source: "local_board_item",
@@ -78974,6 +79152,7 @@ function rebuildCreatePlacements(outline, drafts) {
         };
       }
     });
+    hasEarlierWidget ||= section.moments.some((moment) => moment.actions.some((action) => action.action === "create" && action.kind === "sandbox_widget"));
   });
 }
 function sanitizeNonessentialVisuals(outlineValue, draftValues) {
@@ -79875,7 +80054,7 @@ function numberStateAfter(outline, drafts, afterMoment) {
   return { state, current: current2, shown };
 }
 function boardText(content) {
-  if ("html" in content) return content.title;
+  if ("html" in content) return widgetPromptText(content.title);
   if ("latex" in content) return content.latex;
   if ("text" in content) return content.text;
   if ("items" in content) return [content.title, ...content.items].join("; ");
@@ -79966,7 +80145,7 @@ function withThinkingQuestion(written2, plan) {
   const asked = Array.isArray(section.reflection_activities) ? section.reflection_activities : [];
   return { ...section, reflection_activities: [...asked, { prompt: question }] };
 }
-function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = [], routeB = false, widgets = false) {
+function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedReusableCreates = false, language, earlierCardNumbers = /* @__PURE__ */ new Set(), earlierDrafts = [], routeB = false, { allowCreate, allowState, stage: stage2 } = { allowCreate: false, allowState: false }) {
   const programRevisions = value2 && typeof value2 === "object" ? PROGRAM_VISUAL_REVISIONS.get(value2) : void 0;
   const root2 = pruneModelNulls(value2);
   if (!root2 || typeof root2 !== "object" || Array.isArray(root2)) {
@@ -79997,9 +80176,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
   }
-  if (!widgets) {
+  if (!allowCreate || !allowState) {
     candidate.moments.forEach((moment, index) => {
-      if (moment && typeof moment === "object" && ("sandbox_widget" in moment || "widget_state" in moment)) {
+      if (moment && typeof moment === "object" && (!allowCreate && "sandbox_widget" in moment || !allowState && "widget_state" in moment)) {
         throw new LessonPlanError(
           "LESSON_PLAN_UNKNOWN_FIELD",
           `$lessonPlanModelSection.moments[${index}]`,
@@ -80135,7 +80314,8 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   }
   const createdCourseVisuals = /* @__PURE__ */ new Set();
   const momentKeys = /* @__PURE__ */ new Set([
-    ...widgets ? ["sandbox_widget", "widget_state"] : [],
+    ...allowCreate ? ["sandbox_widget"] : [],
+    ...allowState ? ["widget_state"] : [],
     "narration",
     "delivery",
     "restart_numbers",
@@ -80560,13 +80740,7 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
   )) {
     activities.push({ order: activities.length + 1, activity });
   }
-  let earlierCard;
-  for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
-    const items = outline.sections[section - 1]?.reusable_items ?? [];
-    for (let item = items.length; item >= 1 && !earlierCard; item -= 1) {
-      if (items[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
-    }
-  }
+  const earlierCard = latestReusableBefore(outline, expectedSection);
   let questionCard;
   let lastCard;
   let widgetCard;
@@ -80620,26 +80794,20 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
     activities.push({ order: activities.length + 1, activity: lowerAnswerActivity(value3, card) });
   });
   activities.sort((left, right) => left.order - right.order);
-  let latestBoardReference;
+  let latestBoardReference = earlierCard;
   let latestVisualReference;
   let latestVisualCapability;
-  for (let section = expectedSection - 1; section >= 1 && !latestBoardReference; section -= 1) {
-    const reusableItems = outline.sections[section - 1]?.reusable_items ?? [];
-    for (let item = reusableItems.length; item >= 1; item -= 1) {
-      if (reusableItems[item - 1]?.kind === "board_item") {
-        latestBoardReference = { source: "reusable", section, item };
-        if (reusableItems[item - 1]?.board_kind === "visual") {
-          latestVisualReference = structuredClone(latestBoardReference);
-          latestVisualCapability = reusableItems[item - 1]?.capability;
-        }
-        break;
-      }
-    }
+  let activeWidget = stage2?.inherits && !widgetCard ? { source: "active_widget" } : void 0;
+  const earlierItem = earlierCard && outline.sections[earlierCard.section - 1]?.reusable_items?.[earlierCard.item - 1];
+  if (activeWidget) {
+    latestVisualReference = activeWidget;
+  } else if (earlierItem?.board_kind === "visual") {
+    latestVisualReference = earlierCard;
+    latestVisualCapability = earlierItem.capability;
   }
   const localCounts = [];
   const localCapabilities = /* @__PURE__ */ new Map();
   const currentReusableTargets = /* @__PURE__ */ new Map();
-  let activeWidget;
   const activeVisualReferences = () => [
     ...activeWidget ? [activeWidget] : [],
     ...courseVisuals.flatMap((visual) => {
@@ -80727,8 +80895,9 @@ function lowerModelSectionDraft(value2, outline, expectedSection, requireFixedRe
       if (action.action === "create") {
         const placement = action.placement && typeof action.placement === "object" && !Array.isArray(action.placement) ? { ...action.placement } : { relation: "new_region" };
         delete placement.reference;
-        if (placement.relation !== "new_region" && latestBoardReference) {
-          placement.reference = structuredClone(latestBoardReference);
+        const anchor = action.kind === "visual" && placement.relation === "right_of" ? stage2?.anchors.get(Number(action.reusable_item)) ?? latestBoardReference : latestBoardReference;
+        if (placement.relation !== "new_region" && anchor) {
+          placement.reference = structuredClone(anchor);
           ensureActionAfterReferences(action, [placement.reference]);
         } else if (placement.relation !== "new_region") {
           placement.relation = "new_region";
@@ -81751,7 +81920,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           /* @__PURE__ */ new Set(),
           [],
           offered.some(isRouteBCapability),
-          widgets
+          { allowCreate: widgets, allowState: widgets }
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -82333,17 +82502,24 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : void 0;
-    const retained = prior?.normalized.drafts.flatMap((draft) => draft.moments).flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "sandbox_widget").length ?? 0;
-    const atCapacity = retained >= SANDBOX_WIDGET_LIMITS.liveFrames;
+    const enabled = input.sandbox_widgets_enabled === true;
+    const prefix = enabled && prior ? widgetPrefix(prior.normalized.outline, prior.normalized.drafts) : void 0;
+    const atCapacity = (prefix?.retained ?? 0) >= SANDBOX_WIDGET_LIMITS.liveFrames;
+    const stage2 = prefix?.active && prior ? widgetStageForSection(outline, section, prefix.widgetSection, prior.normalized.reusable_item_map) : void 0;
     const responseSchema = buildLessonPlanSectionDraftJsonSchema(
       outline,
       section,
       allowedNumberIndexes,
       taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
       practiceCardPositionsForSection(outline, drafts, section),
-      input.sandbox_widgets_enabled === true && !atCapacity
+      enabled && !atCapacity,
+      stage2?.inherits,
+      atCapacity
     );
-    const widgets = input.sandbox_widgets_enabled === true && widgetOffered(responseSchema);
+    const allowCreate = enabled && widgetOffered(responseSchema);
+    const allowState = enabled && widgetOffered(responseSchema, "widget_state");
+    const active = allowState && stage2?.inherits ? prefix?.active : void 0;
+    const guidance = active ? "\n\u6CBF\u7528 active_widget \u65F6\uFF0C\u53EF\u7528 widget_state.state \u9009\u62E9\u5DF2\u58F0\u660E\u7684\u72B6\u6001\uFF0C\u540C\u6B65\u672C\u8282\u8BC1\u660E\u3002" + (allowCreate ? "\u82E5\u65B0\u5EFA\u56FE\u793A\uFF0C\u987B\u5148\u521B\u5EFA\u518D\u5207\u6362\u3002" : "\n" + WIDGET_STATE_GUIDANCE) + "\u56FE\u65C1\u6BCF\u8282\u53EA\u5199 1\u20133 \u6761\u5173\u952E\u7B49\u5F0F\u6216\u77ED\u6CE8\uFF0C\u907F\u514D\u957F\u7BC7\u677F\u4E66\u6324\u8D70\u56FE\u793A\u3002" : "";
     const surface = mathSurfaceOffered(responseSchema);
     const earlierLines = surface.marks ? mathLineHandles(drafts.slice(0, section - 1)) : [];
     try {
@@ -82357,7 +82533,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext),
           LATER_SECTION_RECORD_RULE,
           ...typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : []
-        ].join("\n\n"), surface), widgets) + (atCapacity ? "\n\u672C\u8BFE\u7684\u81EA\u5B9A\u4E49\u4EA4\u4E92\u753B\u9762\u5DF2\u8FBE\u4E0A\u9650\u3002\u672C\u8282\u8BF7\u7528\u53EF\u7528\u7684\u539F\u751F\u7EC4\u4EF6\u6216\u666E\u901A\u677F\u4E66\u5361\u7247\u3002" : ""),
+        ].join("\n\n"), surface), allowCreate) + guidance + (atCapacity ? "\n\u672C\u8BFE\u7684\u81EA\u5B9A\u4E49\u4EA4\u4E92\u753B\u9762\u5DF2\u8FBE\u4E0A\u9650\u3002\u65B0\u589E\u5185\u5BB9\u8BF7\u7528\u539F\u751F\u7EC4\u4EF6\u6216\u666E\u901A\u677F\u4E66\u5361\u7247\u3002" : ""),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(
@@ -82369,11 +82545,12 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
             input.language
           ),
           visuals_for_section: visualsForSection(section, currentNumbers, prior),
+          ...active ? { active_widget: active } : {},
           ...otherCardsComputed(section, prior),
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...[...withdrawnNotes.keys()].some((from) => from <= section) ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {},
-          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section), widgets) } : {},
+          ...sectionErrors.has(section) ? { previous_validation_error: errorFeedback(sectionErrors.get(section), allowCreate, allowState) } : {},
           ...surface.marks ? {
             earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
             next_handle: MATH_LINE_HANDLES[earlierLines.length] ?? null
@@ -82404,7 +82581,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         drafts.slice(0, section - 1),
         offered.some(isRouteBCapability),
-        widgets
+        { allowCreate, allowState, stage: stage2 }
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
@@ -83223,6 +83400,7 @@ export {
   TRIAL_RECIPES,
   TRIAL_RETIRES,
   TYPED_QUESTION_PROMPT_MAX,
+  VERTEX_SCHEMA_BUDGET_BYTES,
   WRITTEN_FRACTION,
   actionTimingRank,
   answerShownInPrompt,
@@ -83257,6 +83435,7 @@ export {
   includeWrittenCardsInFocus,
   inlinedSchemaBytes,
   isNumberLineCapability,
+  joinsVisualStage,
   laterOneCardVisual,
   learnerTasksOllRefused,
   lessonPlanFirstRequestSchema,
@@ -83271,6 +83450,7 @@ export {
   numberNotation,
   numericAnswerTolerance,
   offeredRecipes,
+  opensVisualStage,
   outlinePracticeCards,
   parseComponentScores,
   parseComponentScoresUnavailable,

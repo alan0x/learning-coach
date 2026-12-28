@@ -17,6 +17,9 @@ export type LessonPlanJsonSchema = Record<string, unknown>;
 export const PROVIDER_SCHEMA_BUDGET_BYTES = 14_000;
 // A schema padded to 14,015 B was accepted (2026-11-28), so the budget itself is within what the provider takes.
 
+// Widget-enabled requests keep this limit even when the optional fields do not fit.
+export const VERTEX_SCHEMA_BUDGET_BYTES = 13_827;
+
 /** A schema's size as the provider counts it: minified JSON with every `$ref` written out where it is used. */
 export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
   const definitions = (schema.$defs && typeof schema.$defs === "object" ? schema.$defs : {}) as Record<string, unknown>;
@@ -30,12 +33,8 @@ export function inlinedSchemaBytes(schema: LessonPlanJsonSchema): number {
   return Buffer.byteLength(JSON.stringify(expand(schema, 0)));
 }
 
-// Only the envelope and course order are necessary for recovering a partial stream.
-// If the native schema alone is large, drop nested ordering before sacrificing either.
-// Keep the course order (outline before first_section) in preference to the envelope.
-export function vertexBootstrapSchema(schema: LessonPlanJsonSchema): LessonPlanJsonSchema {
-  const ordered = withJsonPropertyOrdering(schema) as LessonPlanJsonSchema;
-  if (inlinedSchemaBytes(ordered) <= PROVIDER_SCHEMA_BUDGET_BYTES) return ordered;
+// Reserve streaming order before spending space on optional bootstrap fields.
+export function withBootstrapOrdering(schema: LessonPlanJsonSchema): LessonPlanJsonSchema {
   const properties = schema.properties as Record<string, LessonPlanJsonSchema> | undefined;
   if (!properties) return schema;
   const course = properties.course;
@@ -43,10 +42,25 @@ export function vertexBootstrapSchema(schema: LessonPlanJsonSchema): LessonPlanJ
   if (course?.properties) {
     compact.properties = { ...properties, course: { ...course, propertyOrdering: Object.keys(course.properties as LessonPlanJsonSchema) } };
   }
-  if (inlinedSchemaBytes(compact) <= PROVIDER_SCHEMA_BUDGET_BYTES) return compact;
-  if (course?.properties) {
+  return compact;
+}
+
+// Only the envelope and course order are necessary for recovering a partial stream.
+// If the native schema alone is large, drop nested ordering before sacrificing either.
+// Keep the course order (outline before first_section) in preference to the envelope.
+export function vertexBootstrapSchema(schema: LessonPlanJsonSchema, budget = PROVIDER_SCHEMA_BUDGET_BYTES): LessonPlanJsonSchema {
+  const ordered = withJsonPropertyOrdering(schema) as LessonPlanJsonSchema;
+  if (inlinedSchemaBytes(ordered) <= budget) return ordered;
+  // Widget builders compact the native fields before the transport adds order.
+  // Reject a missed fallback before sending an oversized request.
+  if (budget < PROVIDER_SCHEMA_BUDGET_BYTES && inlinedSchemaBytes(schema) > budget) {
+    throw new RangeError(`Bootstrap schema exceeds the ${budget}-byte Vertex budget before ordering`);
+  }
+  const compact = withBootstrapOrdering(schema);
+  if (inlinedSchemaBytes(compact) <= budget) return compact;
+  if (compact.properties !== schema.properties) {
     const courseOnly = { ...schema, properties: compact.properties };
-    if (inlinedSchemaBytes(courseOnly) <= PROVIDER_SCHEMA_BUDGET_BYTES) return courseOnly;
+    if (inlinedSchemaBytes(courseOnly) <= budget) return courseOnly;
   }
   return schema;
 }

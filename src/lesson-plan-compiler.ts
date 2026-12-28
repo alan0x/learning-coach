@@ -799,12 +799,12 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
     fail("LESSON_PLAN_COMPILER_REFERENCE", path, "unsupported reference part");
   };
 
+  let widgetAlias: string | undefined;
   const steps: AuthoringLesson["steps"] = [];
   plan.sections.forEach((section, sectionOffset) => {
     const sectionIndex = sectionOffset + 1;
     const sectionPath = `$lessonPlan.sections[${sectionOffset}]`;
     const beats: AuthoringLesson["steps"][number]["beats"] = [];
-    let widgetAlias: string | undefined;
     section.moments.forEach((moment, momentOffset) => {
       const momentIndex = momentOffset + 1;
       const momentPath = `${sectionPath}.moments[${momentOffset}]`;
