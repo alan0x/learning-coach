@@ -41,7 +41,7 @@ export { routeSelectionPlot } from "./selection-plot-routing.js";
 export { openAiStrictSchema, standardJsonSchema, withoutAddedNulls } from "./openai-compatible.js";
 export type { SelectionPlotRoute } from "./selection-plot-routing.js";
 import { completedJsonObjectProperty } from "./json-stream.js";
-import { inlinedSchemaBytes, vertexBootstrapSchema } from "./provider-schema-budget.js";
+import { inlinedSchemaBytes, vertexBootstrapSchema, VERTEX_SCHEMA_BUDGET_BYTES } from "./provider-schema-budget.js";
 
 const TOOL_NAME = "oll_generate_lesson";
 import {
@@ -328,6 +328,8 @@ export interface StructuredModelRequest {
    * Plan/OLL validators before they can reach the runtime.
    */
   responseSchema?: JsonSchema;
+  /** Applies even when the bootstrap had no room for widget fields. */
+  vertexSchemaBudgetBytes?: number;
   maxTokens?: number;
   thinkingLevel?: ThinkingLevel;
   signal?: AbortSignal;
@@ -1880,7 +1882,7 @@ async function callStreamingBootstrapModel(
   const orderedRequest = request.responseSchema
     ? {
         ...request,
-        responseSchema: vertexBootstrapSchema(request.responseSchema),
+        responseSchema: vertexBootstrapSchema(request.responseSchema, request.vertexSchemaBudgetBytes),
       }
     : request;
   const requestBody = structuredModelRequestBody(client, orderedRequest, thinkingLevel);
@@ -3440,6 +3442,7 @@ async function main(): Promise<void> {
         sandbox_widgets_enabled: input.sandbox_widgets_enabled,
         offered_recipes: componentScope.picked.map(({ component }) => component),
       };
+      const vertexSchemaBudgetBytes = lessonInput.sandbox_widgets_enabled ? VERTEX_SCHEMA_BUDGET_BYTES : undefined;
       stageLog({
         stage: "lesson-plan-generation",
         turn_id: input.turn_id,
@@ -3450,7 +3453,7 @@ async function main(): Promise<void> {
         // answered without a call).
         ...(() => {
           const schema = lessonPlanFirstRequestSchema(lessonInput);
-          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema) : schema;
+          const outgoing = route.provider === "vertex" && schema ? vertexBootstrapSchema(schema, vertexSchemaBudgetBytes) : schema;
           return { component_scope: { ...componentScope, ...(outgoing ? { first_request_inlined_schema_bytes: inlinedSchemaBytes(outgoing) } : {}) } };
         })(),
       });
@@ -3461,6 +3464,7 @@ async function main(): Promise<void> {
           systemPrompt: request.system_prompt,
           prompt: request.prompt,
           responseSchema: request.response_schema,
+          vertexSchemaBudgetBytes,
           lessonPlanPart: request.part,
           lessonPlanSection: request.section,
           lessonPlanAttempt: request.attempt,

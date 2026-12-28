@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -188,12 +189,16 @@ const reusableBoardSection = api.buildLessonPlanSectionDraftJsonSchema({
     { purpose: "总结", allowed_capabilities: [], reusable_items: [] },
   ],
 }, 2);
-function checkOffline(name, schema) {
+function checkOffline(name, schema, budget = api.VERTEX_SCHEMA_BUDGET_BYTES) {
   const keywords = new Set(["properties", "propertyOrdering", "required", "additionalProperties", "type", "items", "enum",
     "anyOf", "description", "minimum", "maximum", "nullable", "$defs", "$ref"]);
   const visit = (node, depth) => {
     assert.ok(depth <= 15, `${name}: excessive nesting or recursive reference`);
-    for (const key of Object.keys(node)) assert.ok(keywords.has(key), `${name}: unexpected keyword ${key}`);
+    for (const key of Object.keys(node)) {
+      // Some recipe text fields carry their declared length into Vertex.
+      if (key === "maxLength" && node.type === "string") assert.ok(Number.isInteger(node.maxLength) && node.maxLength > 0, name);
+      else assert.ok(keywords.has(key), `${name}: unexpected keyword ${key}`);
+    }
     if (node.$ref) {
       assert.match(node.$ref, /^#\/\$defs\/[^/]+$/u);
       return visit(schema.$defs[node.$ref.split("/").at(-1)], depth + 1);
@@ -210,12 +215,13 @@ function checkOffline(name, schema) {
   visit(schema, 1);
   new Ajv({ strict: false }).compile(schema);
   const bytes = api.inlinedSchemaBytes(schema);
-  assert.ok(bytes <= api.PROVIDER_SCHEMA_BUDGET_BYTES, `${name}: ${bytes} inlined bytes`);
+  assert.ok(bytes <= budget, `${name}: ${bytes} inlined bytes`);
   console.log(`OK ${name} (${bytes} inlined bytes)`);
 }
 
 if (!live) {
   const picked = ["unit_circle_projection"];
+  const widgetStream = schema => api.vertexBootstrapSchema(schema, api.VERTEX_SCHEMA_BUDGET_BYTES);
   const cases = [
     ["outline", api.buildLessonPlanOutlineJsonSchema(3, [], picked)],
     ["admission-outline", api.buildLessonPlanAdmissionOutlineJsonSchema(3, [], picked)],
@@ -224,6 +230,7 @@ if (!live) {
   ];
   for (const widgets of [false, true]) {
     const suffix = widgets ? "-widget" : "";
+    const budget = widgets ? api.VERTEX_SCHEMA_BUDGET_BYTES : api.PROVIDER_SCHEMA_BUDGET_BYTES;
     for (const [name, schema] of [
       ["bootstrap", api.buildLessonPlanBootstrapJsonSchema(3, [], widgets)],
       ["admission", api.buildLessonPlanAdmissionBootstrapJsonSchema(3, picked, widgets)],
@@ -231,20 +238,81 @@ if (!live) {
       ["section", api.buildLessonPlanSectionDraftJsonSchema(unitCircleSectionOutline, 1, undefined, undefined, undefined, widgets)],
     ]) {
       assert.equal(JSON.stringify(schema).includes('"sandbox_widget":'), widgets, name);
-      cases.push([name + suffix, name === "section" ? schema : api.vertexBootstrapSchema(schema)]);
+      cases.push([name + suffix, name === "section" ? schema : api.vertexBootstrapSchema(schema, budget), budget]);
     }
   }
   const figure = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, ["figure"], true);
   assert.equal(api.widgetOffered(figure), false);
-  cases.push(["camera-figure-stream", api.vertexBootstrapSchema(figure)]);
+  cases.push(["camera-figure-stream", widgetStream(figure)]);
   const large = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, ["figure", "solid_3d", "function_plot"], true);
-  const compact = api.vertexBootstrapSchema(large);
+  const compact = widgetStream(large);
   assert.deepEqual(compact.properties.course.propertyOrdering, ["outline", "first_section"]);
   const native = clone(compact);
   removeKeywords(native, ["propertyOrdering"]);
   assert.deepEqual(native, large);
   cases.push(["camera-large-native-stream", compact]);
-  for (const [name, schema] of cases) checkOffline(name, schema);
+  const orderingOffer = ["figure", "place_value_trade", "place_value_times_ten"];
+  const disabled = api.vertexBootstrapSchema(api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, orderingOffer, false));
+  assert.deepEqual(disabled.properties.course.propertyOrdering, ["outline", "first_section"]);
+  assert.equal(api.inlinedSchemaBytes(disabled), 13_912);
+  // Serialized Vertex schema at e7495ca0, including all property ordering.
+  assert.equal(createHash("sha256").update(JSON.stringify(disabled)).digest("hex"),
+    "708e1cc89ef735562870c7dffdfaba700641ddd5dbf944cc8ccf55738e8510b5");
+  cases.push(["camera-disabled-stream", disabled, api.PROVIDER_SCHEMA_BUDGET_BYTES]);
+  for (const offered of [orderingOffer, ["figure", "solid_3d", "place_value_trade"],
+    ["function_plot", "place_value_trade"], ["solid_3d", "place_value_times_ten"]]) {
+    const camera = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, offered, true);
+    cases.push([`camera-${offered.join("-")}-stream`, widgetStream(camera)]);
+  }
+  // Library callers may omit the host picker and carry the entire catalog.
+  const catalog = api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, undefined, true);
+  cases.push(["camera-full-catalog-stream", widgetStream(catalog)]);
+  const components = ["math/unit_bars@1", "math/clock@1", "math/balance@1"];
+  cases.push(["camera-component-stream", widgetStream(api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, components, true))]);
+  const oversized = ["figure", "function_plot", "solid_3d", "place_value_trade", "place_value_times_ten"];
+  const oversizedStream = widgetStream(api.buildCameraLessonPlanAdmissionBootstrapJsonSchema(1, oversized, true));
+  for (const schema of [catalog, oversizedStream]) {
+    const fields = schema.properties.course.properties.first_section.properties.moments.items.properties;
+    const parameters = fields.visual_creates.items.properties.content.properties.parameters;
+    assert.equal(parameters.properties.formulas.items.type, "string");
+    assert.deepEqual(parameters.properties.figure.required, ["frame", "points"]);
+    assert.ok(parameters.properties.solids && parameters.properties.show);
+  }
+  cases.push(["camera-oversized-stream", oversizedStream]);
+  const stateOnly = api.buildLessonPlanSectionDraftJsonSchema({
+    sections: [{ allowed_capabilities: [] }, { allowed_capabilities: [],
+      reusable_items: Array.from({ length: 26 }, (_, i) => ({ kind: "board_item", board_kind: i < 23 ? "note" : "math" })),
+    }],
+  }, 2, undefined, undefined, undefined, true, true);
+  assert.ok(api.widgetOffered(stateOnly, "widget_state") && !api.widgetOffered(stateOnly));
+  cases.push(["section-widget-state-only", stateOnly]);
+  for (const count of [26, 32]) {
+    const reusable_items = Array.from({ length: count }, () => ({ kind: "board_item", board_kind: "note" }));
+    const outline = { sections: [{ allowed_capabilities: [] }, { allowed_capabilities: [], reusable_items }] };
+    for (const inherited of [false, true]) {
+      const schema = api.buildLessonPlanSectionDraftJsonSchema(outline, 2, undefined, undefined, undefined, true, inherited);
+      const slots = schema.properties.reusable_board_creates;
+      assert.deepEqual(slots.required, reusable_items.map((_, index) => `item_${index + 1}`));
+      for (const slot of Object.values(slots.properties)) {
+        assert.deepEqual(slot.required, ["moment", "content"]);
+        assert.deepEqual(slot.properties.content.required, ["title", "items"]);
+      }
+      if (inherited) assert.ok(api.widgetOffered(schema, "widget_state"));
+      cases.push([`section-${count}-notes${inherited ? "-inherited" : ""}`, schema]);
+    }
+  }
+  const mixed = api.buildLessonPlanSectionDraftJsonSchema({
+    sections: [{ allowed_capabilities: [] }, { allowed_capabilities: ["figure"],
+      reusable_items: Array.from({ length: 32 }, (_, i) => i < 3
+        ? { kind: "board_item", board_kind: "visual", capability: "figure" } : { kind: "board_item", board_kind: "note" }),
+    }],
+    course_visuals: [1, 2, 3].map(reusable_item => ({ capability: "figure", create_section: 2, use_sections: [2], relation: "primary", reusable_item })),
+  }, 2, undefined, undefined, undefined, false, false, true);
+  assert.equal(mixed.properties.course_visual_creates.required.length, 3);
+  assert.equal(mixed.properties.reusable_board_creates.required.length, 29);
+  assert.ok(!api.widgetOffered(mixed) && !api.widgetOffered(mixed, "widget_state"));
+  cases.push(["section-at-capacity-mixed", mixed]);
+  for (const [name, schema, budget] of cases) checkOffline(name, schema, budget);
   console.log(`Offline Vertex schema contract passed (${cases.length} schemas)`);
   process.exit(0);
 }

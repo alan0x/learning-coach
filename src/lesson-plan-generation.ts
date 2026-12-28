@@ -21,6 +21,9 @@ import {
   LESSON_PLAN_VERSION,
   LESSON_PLAN_TIMINGS,
   actionTimingRank,
+  joinsVisualStage,
+  opensVisualStage,
+  type LessonPlanWidgetContent,
   LESSON_RESULT_MAX,
   lessonResult,
   LessonPlanError,
@@ -223,12 +226,22 @@ const MATH_MARKS_LINE = "- math_marks 在黑板上的一行公式里圈出、划
 const MATH_LINKS_LINE = "- math_links 用一条弧线连起两行公式里的两段：from 和 to 的写法同 math_marks，label 是几个字的简短说明。";
 const WIDGET_CHOICE =
   "原生公式、数轴、函数图、数据图、分数模型、十进制/位值表、常规几何图优先，更快更小更一致。仅原生不足时用 sandbox_widget 演示勾股拼图、面积切移、凸透镜光路、简单电路、抛射或相遇运动等自定义交互。";
+const WIDGET_DURATION = "多步演示或模拟的 widget_state.duration_intent 用 normal（3.2秒）或 extended（5.4秒），快速切换才用 brief（1.8秒）。";
+const WIDGET_STATE_GUIDANCE = [
+  WIDGET_DURATION,
+  "让学生先猜一猜时隐藏答案，问完再用 after_speech 或下一拍的 during_speech 揭晓，严禁在提问这拍用 before_speech 揭晓答案，可用它提前隐藏答案。",
+  "按年级选词和符号，先讲清为什么，再给结论。旁白、板书和图示的数字须一致，动画从上一状态的终值接续。",
+].join("\n");
 const WIDGET_GUIDANCE = [
   "sandbox_widget.content.html 只能写 HTML 片段：<style>...</style><svg>...</svg><div>...</div><script>...</script>。播放器提供文档外壳，绝不能写 <!DOCTYPE>、<html>、<head> 或 <body>。",
   WIDGET_CHOICE,
   "每节至多一个，目的写入本节 purpose，独立于 course_visuals 和 numbers。首次在 moment.sandbox_widget.content 写 title、html、2–5 个 states（name 唯一，匹配 [a-z][a-z0-9_]{0,31}；shows 为画面失效时仍能讲清的一句话，与标题均单行≤80字）、初始 state，省略 progress。后续 moment.widget_state.state 选已声明名字，timing 对齐旁白。仅观察探索，禁出题、验答案、评分。",
+  "旁白让学生「先猜一猜」时，初始状态和当前状态都须隐藏会泄露答案的读数。问完再用 widget_state 揭晓，放在提问这拍的 after_speech 或下一拍的 during_speech，严禁在提问这拍用 before_speech 揭晓。",
+  "旁白、板书和图示严格按年级选词和符号。小学低中年级不用未学的 k、A、B 或集合术语，七年级避免 f(x)、d(x,a)、∈、min。像老师一样亲切地说「数数这些圆片」，别说「每枚圆形徽章」「全等三角形副本」「面积锁死」。",
+  "别从动画直接跳到「所以＋公式」。先讲为什么能这样算、为什么画这条辅助线、什么条件下会失效。区分不变量和极限，如把圆等分成越多扇形，交错拼出的形状越接近长方形，面积始终不变。",
+  "逐拍核对旁白、板书和图示，数字、颜色、规则条数和参数重置须完全一致（如先把 A 调回 1 再改 ω）。连续 widget_state 动画从上一状态的终值起步，不能跳回起点。",
   "旁白用「这个互动图示」「上方演示」，不假设左右布局。片段远低于32768 UTF-8字节、512元素、32监听器、6000 AST节点。禁外链、CDN、联网、存储、计时器、随机、递归。",
-  "按310px高排版，313px内无裁切。html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} 底栏含标签和控件≤40px。禁动画、过渡、box-shadow、filter、drop-shadow。",
+  "按310px高排版，313px内无裁切。html,body{margin:0;height:100%;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column}svg{flex:1;min-height:0;width:100%;touch-action:none} 底栏含标签和控件≤40px。禁 CSS animation/transition、box-shadow、filter、drop-shadow。",
   "计数和应用题优先用简洁的扁平几何标记、徽章或卡片，配清晰计数器，避免用 SVG 粗略手绘动物或人物。",
   "静态写好<svg viewBox>内全部图形和标签及id，按id取元素，用字面量属性名和textContent更新。禁用动态标签名createElementNS(NS,tag)。JS 严禁访问 .style 或 .classList。显隐示例（前两项为SVG，hint为HTML，show为布尔值）：",
   "label.setAttribute('visibility',show?'visible':'hidden'); point.setAttribute('opacity',show?1:0);",
@@ -241,8 +254,76 @@ const WIDGET_GUIDANCE = [
   "let drag=false; svg.addEventListener('pointerdown',()=>{drag=true});",
   "window.addEventListener('pointermove',e=>{if(drag){const r=svg.getBoundingClientRect();move((e.clientX-r.left)/r.width)}});",
   "const stop=()=>{drag=false}; window.addEventListener('pointerup',stop); window.addEventListener('pointercancel',stop);",
-  "仅一个无属性<script>，用 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) 按白板进度0–1重画各状态，最后 parent.postMessage({type:'oll:ready',v:1},'*')。",
+  "仅一个无属性<script>，用 addEventListener('message',e=>{const d=e.data;if(d.type==='oll:state'&&d.v===1)draw(d.state,d.progress)}) 逐帧重画，最后 parent.postMessage({type:'oll:ready',v:1},'*')。",
+  "动态过程必须在 draw(state,progress) 中按白板下发的 progress（0→1，默认1，取 const p=progress??1）从运动起点平滑插值到该状态的目标，勿直接跳到终点。如小球下落与直方图柱增长、拼块平移旋转、割线逼近切线、点或曲线随参数扫过。",
+  WIDGET_DURATION,
+  "过程或模拟可在底栏加「演示」「放球」小按钮，点击调用 parent.postMessage({type:'oll:play',v:1},'*')（可加 duration:'normal' 或 'extended'），由白板重播 0→1，禁用计时器。",
 ].join("\n");
+
+const WIDGET_TAGS = [
+  "a|b|g|i|p|q|s|u",
+  "html|head|body|title|meta|link|style|script|main|section|article|header|footer|nav|div|span|h[1-6]|br|hr",
+  "strong|em|font|sub|sup|mark|small|del|ins|blockquote|cite|abbr|time|pre|code|var|kbd|samp|data|bdi|bdo|wbr|ruby|rt|rp",
+  "ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|colgroup|col",
+  "form|input|button|label|select|textarea|option|optgroup|output|fieldset|legend|meter|progress|datalist|dialog|details|summary",
+  "figure|figcaption|img|canvas|video|audio|source|iframe|object|embed",
+  "svg|path|rect|circle|line|polygon|polyline|ellipse|text|tspan|defs|use|linearGradient|radialGradient|stop|clipPath|mask|pattern|marker|symbol|desc",
+].join("|");
+const WIDGET_ATTRIBUTE = /[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/.source;
+const WIDGET_BOOLEAN = /disabled|hidden|open|checked|selected|readonly|multiple|required|controls|autoplay|loop|muted|defer|async|novalidate|autofocus/.source;
+const WIDGET_PROMPT_TAG = new RegExp([
+  String.raw`</(${WIDGET_TAGS})\s*>`,
+  String.raw`<(${WIDGET_TAGS})((?:\s+(?:${WIDGET_ATTRIBUTE}|${WIDGET_BOOLEAN}))*)\s*/?>`,
+].join("|"), "gi");
+
+function widgetPromptText(text: string): string {
+  text = text.replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<![a-zA-Z][^<>]*>|<\?[a-zA-Z][^<>]*\?>/g, "");
+  const parts: string[] = [];
+  const openings = new Map<string, number[]>();
+  let cursor = 0;
+  for (const match of text.matchAll(WIDGET_PROMPT_TAG)) {
+    const [tag, close, open, attributes] = match;
+    parts.push(text.slice(cursor, match.index));
+    cursor = match.index + tag.length;
+    if (close) {
+      const index = openings.get(close.toLowerCase())?.pop();
+      if (index !== undefined) parts[index] = "";
+    } else if (open.length === 1 && !tag.endsWith("/>")) {
+      // Keep ambiguous comparisons like a<s>b and 0<a hidden>1 until a
+      // matching close identifies this particular opening as markup.
+      const name = open.toLowerCase();
+      const stack = openings.get(name) ?? [];
+      stack.push(parts.length);
+      openings.set(name, stack);
+      const betweenOperands = /[a-z0-9]/i.test(text[match.index - 1] ?? "") && /[a-z0-9]/i.test(text[cursor] ?? "");
+      parts.push(!attributes || (betweenOperands && !attributes.includes("=")) ? tag : "");
+    }
+  }
+  return (parts.join("") + text.slice(cursor)).trim();
+}
+
+// Rebuild from the accepted prefix on retries. Only state semantics cross
+// the request boundary, never page markup or an internal board address.
+function widgetPrefix(outline: LessonPlanOutline, drafts: readonly LessonPlanSectionDraft[]) {
+  let retained = 0;
+  let widgetSection = 0;
+  let active: Pick<LessonPlanWidgetContent, "title" | "state" | "states"> | undefined;
+  for (const [index, { moments }] of drafts.entries()) {
+    if (active && opensVisualStage(moments, widgetSection, outline.sections.slice(0, index))) active = undefined;
+    for (const moment of moments) {
+      for (const action of [...moment.actions].sort((a, b) => actionTimingRank(a.timing) - actionTimingRank(b.timing))) {
+        if (action.action === "create" && action.kind === "sandbox_widget") {
+          retained++;
+          widgetSection = index + 1;
+          const { title, state, states } = action.content as LessonPlanWidgetContent;
+          active = { title: widgetPromptText(title), state, states: states.map(({ name, shows }) => ({ name, shows: widgetPromptText(shows) })) };
+        } else if (active && action.action === "widget_state") active.state = action.state;
+      }
+    }
+  }
+  return { retained, active, widgetSection };
+}
 
 function withWidgetGuidance(prompt: string, enabled: boolean, outlineOnly = false): string {
   if (!enabled) return prompt;
@@ -565,10 +646,10 @@ function parseModelJson(raw: string, label: string): unknown {
   }
 }
 
-function errorFeedback(error: unknown, widgets: boolean): string {
+function errorFeedback(error: unknown, allowCreate: boolean, allowState = allowCreate): string {
   const message = error instanceof Error ? error.message : String(error);
   // An unsupported field can also appear in an unexpected location or in a parser diagnostic.
-  if (!widgets && /sandbox_widget|widget_state/iu.test(message)) {
+  if ((!allowCreate && /sandbox_widget/iu.test(message)) || (!allowState && /widget_state/iu.test(message))) {
     const path = error instanceof LessonPlanError ? error.path.match(/^.*?\.moments\[\d+\]/u)?.[0] : undefined;
     return JSON.stringify({ code: "LESSON_PLAN_UNKNOWN_FIELD", path, message: "Unsupported field. Use only the fields offered." });
   }
@@ -999,6 +1080,12 @@ const modelActionCollections = {
   animations: { action: "animate" },
 } as const;
 
+function visualLayout(relation: "primary" | "supporting" | "comparison" = "primary") {
+  return relation === "primary"
+    ? { role: "main_visual", relation: "new_region" } as const
+    : { role: `${relation}_visual`, relation: "right_of" } as const;
+}
+
 function withProgramCreateDefaults(
   value: Record<string, unknown>,
   kind: "visual" | "math" | "note",
@@ -1006,18 +1093,10 @@ function withProgramCreateDefaults(
 ): Record<string, unknown> {
   const lowered = { ...value };
   if (lowered.role === undefined) {
-    lowered.role = kind === "visual"
-      ? relation === "comparison" ? "comparison_visual"
-        : relation === "supporting" ? "supporting_visual"
-          : "main_visual"
-      : kind === "math" ? "derivation" : "explanation";
+    lowered.role = kind === "visual" ? visualLayout(relation).role : kind === "math" ? "derivation" : "explanation";
   }
   if (lowered.placement === undefined) {
-    lowered.placement = {
-      relation: kind === "visual"
-        ? relation === "supporting" || relation === "comparison" ? "right_of" : "new_region"
-        : "below",
-    };
+    lowered.placement = { relation: kind === "visual" ? visualLayout(relation).relation : "below" };
   }
   return lowered;
 }
@@ -1160,34 +1239,52 @@ function isExecutableProcessDiagram(content: LessonPlanVisualContent): boolean {
   return recipeRemovalReason(content) === undefined;
 }
 
+function latestReusableBefore(outline: LessonPlanOutline, sectionNumber: number) {
+  for (let section = sectionNumber - 1; section >= 1; section -= 1) {
+    const items = outline.sections[section - 1]?.reusable_items ?? [];
+    for (let item = items.length; item >= 1; item -= 1) {
+      if (items[item - 1]?.kind === "board_item") return { source: "reusable" as const, section, item };
+    }
+  }
+}
+
+// Resolve each comparison before local notes can displace its anchor. Keep the
+// original slots until normalization, even when the anchor leaves the widget row.
+function widgetStageForSection(outline: LessonPlanOutline, section: number, widgetSection: number,
+  retained: ReadonlyMap<string, number>) {
+  const anchors = new Map<number, LessonPlanReference>();
+  let inherits = true;
+  for (const visual of outline.course_visuals ?? []) {
+    if (visual.create_section !== section) continue;
+    const related = visual.related_visual && outline.course_visuals?.[visual.related_visual - 1];
+    const { role, relation } = visualLayout(visual.relation);
+    const reference = related && related.create_section < section && retained.has(`${related.create_section}:${related.reusable_item}`)
+      ? { source: "reusable" as const, section: related.create_section, item: related.reusable_item } : undefined;
+    if (reference) anchors.set(visual.reusable_item, reference);
+    if (!joinsVisualStage(role, { relation, reference }, widgetSection, outline.sections, undefined, visual.capability)) inherits = false;
+  }
+  return { anchors, inherits };
+}
+
 function rebuildCreatePlacements(
   outline: LessonPlanOutline,
   drafts: LessonPlanSectionDraft[],
 ): void {
-  const latestReusableBefore = (sectionNumber: number): LessonPlanReference | undefined => {
-    for (let section = sectionNumber - 1; section >= 1; section -= 1) {
-      const items = outline.sections[section - 1]?.reusable_items ?? [];
-      for (let item = items.length; item >= 1; item -= 1) {
-        if (items[item - 1]?.kind === "board_item") {
-          return { source: "reusable", section, item };
-        }
-      }
-    }
-    return undefined;
-  };
-
+  let hasEarlierWidget = false;
   drafts.forEach((section, sectionOffset) => {
-    let latestBoardReference = latestReusableBefore(sectionOffset + 1);
+    let latestBoardReference: LessonPlanReference | undefined = latestReusableBefore(outline, sectionOffset + 1);
     section.moments.forEach((moment, momentOffset) => {
       let boardItem = 0;
       for (const action of moment.actions) {
         if (action.action !== "create") continue;
         const requestedRelation = action.placement?.relation ?? "new_region";
-        action.placement = requestedRelation !== "new_region" && latestBoardReference
-          ? {
-              relation: requestedRelation,
-              reference: structuredClone(latestBoardReference),
-            }
+        // Only local positions need rebuilding. An earlier stage anchor has
+        // already been remapped to the retained reusable slots.
+        const reference = action.placement?.reference;
+        const anchor = hasEarlierWidget && requestedRelation === "right_of" && (reference?.source === "reusable" || reference?.source === "active_widget")
+          ? reference : latestBoardReference;
+        action.placement = requestedRelation !== "new_region" && anchor
+          ? { relation: requestedRelation, reference: structuredClone(anchor) }
           : { relation: "new_region" };
         boardItem += 1;
         latestBoardReference = {
@@ -1197,6 +1294,7 @@ function rebuildCreatePlacements(
         };
       }
     });
+    hasEarlierWidget ||= section.moments.some(moment => moment.actions.some(action => action.action === "create" && action.kind === "sandbox_widget"));
   });
 }
 
@@ -2414,7 +2512,7 @@ function numberStateAfter(
 
 /** A formula, note, list or table as the board shows it; undefined for a picture or an image. */
 function boardText(content: LessonPlanBoardContent): string | undefined {
-  if ("html" in content) return content.title;
+  if ("html" in content) return widgetPromptText(content.title);
   if ("latex" in content) return content.latex;
   if ("text" in content) return content.text;
   if ("items" in content) return [content.title, ...content.items].join("; ");
@@ -2563,7 +2661,9 @@ function lowerModelSectionDraft(
   earlierDrafts: readonly LessonPlanSectionDraft[] = [],
   /** The lesson uses the route B protocol (its offer is route B): a moment may write sets. */
   routeB = false,
-  widgets = false,
+  { allowCreate, allowState, stage }: {
+    allowCreate: boolean; allowState: boolean; stage?: ReturnType<typeof widgetStageForSection>;
+  } = { allowCreate: false, allowState: false },
 ): LessonPlanSectionDraft {
   // Read before pruning, which copies the section: the program's revisions are keyed by the reconciled object.
   const programRevisions = value && typeof value === "object" ? PROGRAM_VISUAL_REVISIONS.get(value) : undefined;
@@ -2588,9 +2688,9 @@ function lowerModelSectionDraft(
   if (!Array.isArray(candidate.moments) || candidate.moments.length === 0) {
     throw new LessonPlanError("LESSON_PLAN_SECTION_DRAFTS", "$lessonPlanModelSection.moments", "expected at least one moment");
   }
-  if (!widgets) {
+  if (!allowCreate || !allowState) {
     candidate.moments.forEach((moment, index) => {
-      if (moment && typeof moment === "object" && ("sandbox_widget" in moment || "widget_state" in moment)) {
+      if (moment && typeof moment === "object" && ((!allowCreate && "sandbox_widget" in moment) || (!allowState && "widget_state" in moment))) {
         throw new LessonPlanError("LESSON_PLAN_UNKNOWN_FIELD", `$lessonPlanModelSection.moments[${index}]`,
           "Unsupported field. Use only the fields offered for this moment.");
       }
@@ -2736,7 +2836,7 @@ function lowerModelSectionDraft(
     }
   }
   const createdCourseVisuals = new Set<number>();
-  const momentKeys = new Set([...(widgets ? ["sandbox_widget", "widget_state"] : []), "narration", "delivery", "restart_numbers", "math_marks", "math_links", ...Object.keys(modelActionCollections),
+  const momentKeys = new Set([...(allowCreate ? ["sandbox_widget"] : []), ...(allowState ? ["widget_state"] : []), "narration", "delivery", "restart_numbers", "math_marks", "math_links", ...Object.keys(modelActionCollections),
     ...CARD_COLLECTIONS.flatMap(({ moves }) => (moves ? [moves.collection] : [])),
     ...CARD_COLLECTIONS.flatMap(({ additions }) => (additions ? [additions.collection] : [])),
     // A component card's sets (route B): a field only in a lesson whose protocol is route B.
@@ -3228,13 +3328,7 @@ function lowerModelSectionDraft(
   // A section that draws no card (a later section that only moves the card already on the board) asks
   // beside the latest card an earlier section kept on the board. Neither question is ever dropped
   // silently: one with no card anywhere is recorded as removed (owner, 2026-11-24).
-  let earlierCard: Record<string, unknown> | undefined;
-  for (let section = expectedSection - 1; section >= 1 && !earlierCard; section -= 1) {
-    const items = outline.sections[section - 1]?.reusable_items ?? [];
-    for (let item = items.length; item >= 1 && !earlierCard; item -= 1) {
-      if (items[item - 1]?.kind === "board_item") earlierCard = { source: "reusable", section, item };
-    }
-  }
+  const earlierCard = latestReusableBefore(outline, expectedSection);
   let questionCard: Record<string, unknown> | undefined;
   let lastCard: Record<string, unknown> | undefined;
   let widgetCard: Record<string, unknown> | undefined;
@@ -3286,21 +3380,17 @@ function lowerModelSectionDraft(
     activities.push({ order: activities.length + 1, activity: lowerAnswerActivity(value as Record<string, unknown>, card) });
   });
   activities.sort((left, right) => left.order - right.order);
-  let latestBoardReference: Record<string, unknown> | undefined;
+  let latestBoardReference: Record<string, unknown> | undefined = earlierCard;
   let latestVisualReference: Record<string, unknown> | undefined;
   let latestVisualCapability: keyof typeof LESSON_PLAN_CAPABILITIES | undefined;
-  for (let section = expectedSection - 1; section >= 1 && !latestBoardReference; section -= 1) {
-    const reusableItems = outline.sections[section - 1]?.reusable_items ?? [];
-    for (let item = reusableItems.length; item >= 1; item -= 1) {
-      if (reusableItems[item - 1]?.kind === "board_item") {
-        latestBoardReference = { source: "reusable", section, item };
-        if (reusableItems[item - 1]?.board_kind === "visual") {
-          latestVisualReference = structuredClone(latestBoardReference);
-          latestVisualCapability = reusableItems[item - 1]?.capability;
-        }
-        break;
-      }
-    }
+  // A new widget reserves this section even if it is written in a later moment.
+  let activeWidget: Record<string, unknown> | undefined = stage?.inherits && !widgetCard ? { source: "active_widget" } : undefined;
+  const earlierItem = earlierCard && outline.sections[earlierCard.section - 1]?.reusable_items?.[earlierCard.item - 1];
+  if (activeWidget) {
+    latestVisualReference = activeWidget;
+  } else if (earlierItem?.board_kind === "visual") {
+    latestVisualReference = earlierCard;
+    latestVisualCapability = earlierItem.capability;
   }
   const localCounts: Array<Record<"local_board_item" | "local_connection" | "local_group", number>> = [];
   const localCapabilities = new Map<string, keyof typeof LESSON_PLAN_CAPABILITIES | undefined>();
@@ -3308,7 +3398,6 @@ function lowerModelSectionDraft(
     reference: Record<string, unknown>;
     capability?: keyof typeof LESSON_PLAN_CAPABILITIES;
   }>();
-  let activeWidget: Record<string, unknown> | undefined;
   const activeVisualReferences = (): Record<string, unknown>[] => [
     ...(activeWidget ? [activeWidget] : []),
     ...courseVisuals.flatMap((visual) => {
@@ -3412,8 +3501,10 @@ function lowerModelSectionDraft(
           ? { ...(action.placement as Record<string, unknown>) }
           : { relation: "new_region" };
         delete placement.reference;
-        if (placement.relation !== "new_region" && latestBoardReference) {
-          placement.reference = structuredClone(latestBoardReference);
+        const anchor = action.kind === "visual" && placement.relation === "right_of"
+          ? stage?.anchors.get(Number(action.reusable_item)) ?? latestBoardReference : latestBoardReference;
+        if (placement.relation !== "new_region" && anchor) {
+          placement.reference = structuredClone(anchor);
           ensureActionAfterReferences(action, [placement.reference]);
         } else if (placement.relation !== "new_region") {
           placement.relation = "new_region";
@@ -4842,7 +4933,7 @@ export async function generateLessonPlanWithModel(
           new Set(),
           [],
           offered.some(isRouteBCapability),
-          widgets,
+          { allowCreate: widgets, allowState: widgets },
         );
         noteModelNumberDrops(firstSection, numberDrops);
         return specializeDraft(firstSection, plan, []);
@@ -5522,13 +5613,21 @@ export async function generateLessonPlanWithModel(
     const allowedNumberIndexes = executableNumberIndexesForSection(outline, drafts, section);
     const currentNumbers = currentNumbersBefore(section);
     const prior = section > 1 ? priorPrefix(section) : undefined;
-    // Widgets stay visible for the rest of the lesson. Recount the accepted prefix on each retry.
-    const retained = prior?.normalized.drafts.flatMap((draft) => draft.moments)
-      .flatMap((moment) => moment.actions).filter((action) => action.action === "create" && action.kind === "sandbox_widget").length ?? 0;
-    const atCapacity = retained >= SANDBOX_WIDGET_LIMITS.liveFrames;
+    const enabled = input.sandbox_widgets_enabled === true;
+    const prefix = enabled && prior ? widgetPrefix(prior.normalized.outline, prior.normalized.drafts) : undefined;
+    const atCapacity = (prefix?.retained ?? 0) >= SANDBOX_WIDGET_LIMITS.liveFrames;
+    const stage = prefix?.active && prior
+      ? widgetStageForSection(outline, section, prefix.widgetSection, prior.normalized.reusable_item_map) : undefined;
     const responseSchema = buildLessonPlanSectionDraftJsonSchema(outline, section, allowedNumberIndexes, taskNumberIndexesForSection(outline, drafts, section, allowedNumberIndexes),
-      practiceCardPositionsForSection(outline, drafts, section), input.sandbox_widgets_enabled === true && !atCapacity);
-    const widgets = input.sandbox_widgets_enabled === true && widgetOffered(responseSchema);
+      practiceCardPositionsForSection(outline, drafts, section), enabled && !atCapacity, stage?.inherits, atCapacity);
+    const allowCreate = enabled && widgetOffered(responseSchema);
+    const allowState = enabled && widgetOffered(responseSchema, "widget_state");
+    const active = allowState && stage?.inherits ? prefix?.active : undefined;
+    const guidance = active
+      ? "\n沿用 active_widget 时，可用 widget_state.state 选择已声明的状态，同步本节证明。"
+        + (allowCreate ? "若新建图示，须先创建再切换。" : "\n" + WIDGET_STATE_GUIDANCE)
+        + "图旁每节只写 1–3 条关键等式或短注，避免长篇板书挤走图示。"
+      : "";
     // Living Math lite (OLL 0046): what the schema offers is described, and with marks the lines they may name.
     const surface = mathSurfaceOffered(responseSchema);
     const earlierLines = surface.marks ? mathLineHandles(drafts.slice(0, section - 1)) : [];
@@ -5542,20 +5641,22 @@ export async function generateLessonPlanWithModel(
         system_prompt: withWidgetGuidance(withMathSurfaceLines(section === 1
           ? withContextRules(withDirectorLine(sectionPrompt, outline), context)
           : [withContextRules(withDirectorLine(section === outline.sections.length ? lastSectionPrompt : sectionPrompt, outline), laterSectionContext), LATER_SECTION_RECORD_RULE,
-            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"), surface), widgets)
-          + (atCapacity ? "\n本课的自定义交互画面已达上限。本节请用可用的原生组件或普通板书卡片。" : ""),
+            ...(typeof context.teacher_experiences === "string" ? [LATER_SECTION_EXPERIENCE_RULE] : [])].join("\n\n"), surface), allowCreate)
+          + guidance
+          + (atCapacity ? "\n本课的自定义交互画面已达上限。新增内容请用原生组件或普通板书卡片。" : ""),
         prompt: JSON.stringify({
           course_context: compactModelContext(section === 1 ? context : laterSectionContext),
           course_and_section: sectionPromptContext(outline, section, allowedNumberIndexes, currentNumbers,
             prior ? earlierRecord(section, prior) : undefined, input.language),
           visuals_for_section: visualsForSection(section, currentNumbers, prior),
+          ...(active ? { active_widget: active } : {}),
           ...otherCardsComputed(section, prior),
           assigned_request_parts: assignedRequestParts(section),
           // The note stays for later sections too: their purposes may also name the picture (review of this change).
           ...([...withdrawnNotes.keys()].some((from) => from <= section)
             ? { removed_picture: [...withdrawnNotes].filter(([from]) => from <= section).flatMap(([, notes]) => [...notes.values()]).join(" ") } : {}),
           ...(sectionErrors.has(section)
-            ? { previous_validation_error: errorFeedback(sectionErrors.get(section), widgets) }
+            ? { previous_validation_error: errorFeedback(sectionErrors.get(section), allowCreate, allowState) }
             : {}),
           ...(surface.marks ? {
             earlier_math_lines: earlierLines.map((line) => ({ h: line.handle, latex: line.latex })),
@@ -5589,7 +5690,7 @@ export async function generateLessonPlanWithModel(
         new Set(cardMovedNumbers(drafts.slice(0, section - 1).flatMap((draft) => draft.moments).flatMap((moment) => moment.actions))),
         drafts.slice(0, section - 1),
         offered.some(isRouteBCapability),
-        widgets,
+        { allowCreate, allowState, stage },
       );
       noteModelNumberDrops(candidate, numberDrops);
       specializeDraft(candidate, outline, drafts.slice(0, section - 1));
