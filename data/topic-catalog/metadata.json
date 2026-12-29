@@ -6,7 +6,7 @@
   "enabled_subjects": [
     "Mathematics"
   ],
-  "catalog_sha256": "1ff60d445425bf60ab0e5b4cafaef499b596bf1ca010168c25034ff864a4cd5e",
+  "catalog_sha256": "8eb349d45c8ce901f53027cb04a407c09bd0f4dfb718964412477be660f095a6",
   "dependency_catalog_sha256": "d64c2d2f73efb9289ceccf9b18fdefb4f0a002e410a391a5237cddbf3565eea1",
   "cluster_catalog_sha256": "ba3aaa3d2ebdfa1dd48622f726808b8a157d014bff4a579568b751c4d441f4c4",
   "legacy_map_sha256": "636e3b4c74f27deca0dd6455fa2aa38ab44f454e85af9eebccd657f1bfd78e4e",
@@ -32,7 +32,7 @@
   },
   "projection": "All subjects with bilingual topic details and subskills. Separate prerequisites, stage-domain summaries and legacy ID mappings. Learner names and prompts for enabled subjects only.",
   "license": "Octos Learn Native Curriculum Taxonomy (cn-k12-v1)",
-  "atlas_sha256": "9de302a864a6a2dd6a401f01570f6164132929ab480599207c3355704645b4f6",
+  "atlas_sha256": "c9c3eb94f56cc3eb6f43c88042caf4bbcdefae05250dcebbb0bb3452ba49eeb1",
   "topic_names_zh_sha256": "51c37e4a21cda07fe2b32b607b2ad076371efd81ecf7799f57b8eb93124c2fb2",
   "topic_prompts_zh_sha256": "850bb45f4d76b6ad79ef43b1b9f68a4b2eeec1fc1ea7a92192ba4c14e7dc8e6a",
   "topic_names_en_sha256": "8dd4fbebb0513127fe5407c9988dde4e8d29b005d29efb00d4c9e9f7bb803b54",
