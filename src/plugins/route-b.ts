@@ -2,7 +2,7 @@
 // calls and sets, Coach checks them against each component's signature (OLL's own, the one source) and passes them to
 // OLL unchanged. A lesson whose Jev top scorer is a route B component uses this protocol; LEARNING_COACH_ROUTE_B=0 offers
 // none of it, and every request is as before.
-import { ALGEBRA_TILES_STEPS } from "octos-lesson-language/plugin-math";
+import { ALGEBRA_TILES_STEPS, HUNDRED_GRID_AREAS } from "octos-lesson-language/plugin-math";
 import { FIRST_PARTY_COMPONENTS, adjustableAddresses, belongsToValues, componentCardFacts, componentSignature, parameterLimits, requiredWhenText, requiredWhenValues, type ComponentCardState, type ComponentDefinition, type ComponentParameter } from "octos-lesson-language";
 
 /**
@@ -79,6 +79,8 @@ export const ROUTE_B_NAMES: Readonly<Record<RouteBComponent, string>> = {
 /** The tiles' steps by question, as OLL names them (the card writes the step's name): the guide states them (fix 6). */
 const TILE_STEPS = Object.fromEntries(Object.entries(ALGEBRA_TILES_STEPS).map(([question, steps]) => [question, steps.map((name, index) => `${index} ${name}`).join("、")])) as Record<keyof typeof ALGEBRA_TILES_STEPS, string>;
 
+const AREA_GRID_PRACTICE = 'area 为 square_decimeter 或 square_meter 时，每个 shaded 练习目标都要写 unit: "hundredths"，number 写小格数。';
+
 const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "shared/bar_chart@1": "条形图：课给出各类别和它们的值，每类一根条；可以先画出前几根再画出其余，可以显示每根条的数、平均数和中位数，以及各类的值列成的表格；课中可以改变一根条的值、画出的条数，或显示哪些标记和表格。",
   "math/number_line_solution@1": "数轴上的不等式解集：relation 是解集的形式，a、b 是它边界上的数；只有一个边界的形式只用 a。课中可以改变形式和边界。",
@@ -94,8 +96,8 @@ const GUIDES: Readonly<Record<RouteBComponent, string>> = {
   "math/unit_bars@1": "等份线段图：程序从题目给出的一个数和份数算出其他的数，如 40 的 3/5 是 24、80 的 35% 是 28，它不算一个部分是整体的几分之几；一到三条线段从左边对齐，每条由一样宽的格子组成（bars 的各行：units 是这条的份数，label 写在它的左边）；value 是题目给出的数，given 写的是它是哪一个：total 是所有条的总数，bar 是第 known_bar 条（从上往下数），difference 是第一、二条的差（至少两条，且这两条的份数不同），unit 是一份；known_bar 只属于 bar；程序算出一份、每一条和总数，已知的数总是写着，其他的数在 reveal 打开前写成「?」；数最多两位小数；reveal 打开后每一份写出它的数（unit_labels 是 percents 时写它占第一条的百分数，第一条是 100%）；shaded 涂第一条从左数的几份，shaded 大于 0 时图下写出 3/5 × 40 = 24（percents 时写 60% × 40 = 24），其中算出的数在 reveal 打开前写成「?」；课中可以改变每条的份数、题目给出的数、涂几份，或是否写出算出的数。",
   "math/ratio_table@1": "比例表：quantities 是基本比，两个或三个量（base 是这个量的数，不能是 0；label 是它的名字），画成第一列；rows 的每一行是一列：value 写题目给出的那个数，of 写它是 quantities 的第几个量（1、2 或 3，必须写）——比如每 100 千米用 6 升油、问 250 千米用多少油，quantities 写 6 升和 100 千米，这一列写 value 250、of 2；程序按基本比算出这一列的其他量，算出的格子在 reveal 关上时写成「?」（reveal 默认打开）；数最多两位小数；layout 是 table 时画成表，每个量一行，每个比一列，照课的顺序；layout 是 double_number_line 时画成双数轴，两条从 0 开始的平行数轴，每个比按它的值放在两条轴上同一个位置；双数轴只能有两个量，三个量用表；shown 是基本比后面画出的列数（不写就全部画出），可以先画出前几列再画出其余；show_factors 时相邻两列之间写出倍数（如 ×2、÷2、×1.5）；程序算出每列的比（如 3 : 5 = 6 : 10）和第一个量为 1 时第二个量是多少；课中可以改变基本比的数、每一列的数、画出的列数，或是否写出算出的格子和倍数。",
   "math/fraction_parts@1": "分数的部分：一个分数画在一到六个一样大的整体上（shape：bar 是长条，circle 是圆，rectangle 是分成几行几列的长方形），每个整体是连续的一个东西，不是一组分开的物体；每个整体平均分成 denominator 份（denominator 最大 12），从第一个整体起涂 numerator 份；numerator 比 denominator 大时程序画出几个整体（最多 6 个：numerator 最多是 denominator 的 6 倍）；label 是一个整体是什么（如比萨），写在图的上面；split 把每一份再平均分成几份，涂的面积不变，如 3/4 每份再分成 2 份是 6/8，一个整体最多 24 份；as_mixed 时写成带分数（7/4 写成 1 3/4，8/4 写成 2）；图下竖着写出分数，再分时写 3/4 = 6/8，reveal 关上时写成「?」（reveal 默认打开）；程序算出分数、带分数和再分后的分数；一个集合的几分之几（12 个苹果的 2/3）用 share，一个有数的量的几分之几（64 元的 3/8）用 unit_bars；课中可以改变分子、分母、每份再分成几份，或是否写成带分数、写出分数。",
-  "math/fraction_strips@1": "分数条：两到四个分数（strips 的各行：numerator、denominator，label 写在条的左边，写这条代表什么，如安娜的彩带；条的分数由程序写在右边，只是一个分数的 label 不画），每个画在一条一样长的条上（都是同一个整体），从上往下，照课的顺序，从左涂 numerator 份；每条最多一个整体（numerator 不大于 denominator），分母最大 12；common_unit 时每条按各分母的最小公倍数再分，条右边写出 2/3 = 4/6，最小公倍数不能大于 24；条下面从小到大写出这些分数，相等的用 =（如 1/5 < 1/3 < 1/2、2/3 = 4/6），reveal 关上时照课的顺序写，中间是「?」（reveal 默认打开）；程序算出大小顺序、哪些相等和公分母；等值的比用 ratio_table，数轴上的点用数轴；课中可以改变每条的分子和分母，或是否通分、写出比较。",
-  "math/hundred_grid@1": "百格图：一个分成 100 小格的方块，shaded 是涂的小格数（0 到 200，超过 100 画第二个方块）；unit 是 tenths 时方块分成 10 列，shaded 是涂的列数（0 到 20）；一列一列从左上往下涂；方块下面写出打开的几种形式，用 = 连起来：show_fraction 写分数和最简分数（如 35/100 = 7/20），show_decimal 写小数（0.35），show_percent 写百分数（35%）（show_fraction 和 show_decimal 默认打开）；程序算出最简分数、小数和百分数；一个有数的量的百分之几（80 的 35%）用 unit_bars；课中可以改变涂几格，或写出哪几种形式；课中也可以把 unit 换成另一种，程序把 shaded 换成新单位里的同一个量（6 列变成 60 小格），同一时刻写的 shaded 是新单位的数；只换 unit 时量不变，所以量在新单位里不是整数时不能只换 unit（35 小格是 3.5 列，不能只换成十分之一），同一时刻写出新单位里的 shaded 就能换（换成 tenths、shaded 写 3：3 列）；学生不能换 unit；练习的目标是 shaded 时，这个目标由 number 和 unit 一起写出：number 是要涂的个数，unit 是这个个数数的是十分之一（tenths）还是百分之一（hundredths），程序把它换成练习打开时卡片的单位（number 4、unit tenths 在百分之一的卡片上是 40）。",
+  "math/fraction_strips@1": "分数条：两到四个分数（strips 的各行：numerator、denominator，label 写在条的左边，写这条代表什么，如安娜的彩带；条的分数由程序写在右边，只是一个分数的 label 不画），每个画在一条一样长的条上（都是同一个整体），从上往下，照课的顺序，从左涂 numerator 份；每条最多一个整体（numerator 不大于 denominator），分母最大 12；common_unit 时每条按各分母的最小公倍数再分，条右边写出 2/3 = 4/6，最小公倍数不能大于 24；条下面写出比较：两条时照课的顺序（如 1/2 > 1/4），三、四条时从小到大，相等的用 =（如 1/5 < 1/3 < 1/2、2/3 = 4/6），reveal 关上时照课的顺序写，中间是「?」（reveal 默认打开）；程序算出大小顺序、哪些相等和公分母；aligned 时各条贴在一起，reveal 打开后在涂色部分的末端画虚线，直接比长短，先分开看、再贴在一起；等值的比用 ratio_table，数轴上的点用数轴；课中可以改变每条的分子和分母，或是否通分、贴在一起、写出比较。",
+  "math/hundred_grid@1": "百格图：一个分成 100 小格的方块，shaded 是涂的小格数（0 到 200，超过 100 画第二个方块）；unit 是 tenths 时方块分成 10 列，shaded 是涂的列数（0 到 20）；一列一列从左上往下涂；方块下面写出打开的几种形式，用 = 连起来：show_fraction 写分数和最简分数（如 35/100 = 7/20），show_decimal 写小数（0.35），show_percent 写百分数（35%）（show_fraction 和 show_decimal 默认打开）；程序算出最简分数、小数和百分数；area 只在讲面积单位的课里写（同时写 unit: \"hundredths\"）：square_decimeter 时整个正方形是 1 平方分米、每个小格是 1 平方厘米，square_meter 时是 1 平方米和 1 平方分米，这时程序不写分数、小数和百分数，改写边长（1 分米 = 10 厘米）、每列 10 格 × 列数 = 格数，铺满时写出 1 平方分米 = 100 平方厘米，shaded 每次加 10 就是多铺一列；reveal 关上时程序算出的数写成「?」（默认打开），让学生先猜：同一时刻先写 reveal 关上，再写新的 shaded，下一时刻再打开；一个有数的量的百分之几（80 的 35%）用 unit_bars；课中可以改变涂几格，写出哪几种形式，或是否写出算出的数；课中也可以把 unit 换成另一种，程序把 shaded 换成新单位里的同一个量（6 列变成 60 小格），同一时刻写的 shaded 是新单位的数；只换 unit 时量不变，所以量在新单位里不是整数时不能只换 unit（35 小格是 3.5 列，不能只换成十分之一），同一时刻写出新单位里的 shaded 就能换（换成 tenths、shaded 写 3：3 列）；学生不能换 unit；练习的目标是 shaded 时，这个目标由 number 和 unit 一起写出：number 是要涂的个数，unit 是这个个数数的是十分之一（tenths）还是百分之一（hundredths），程序把它换成练习打开时卡片的单位（number 4、unit tenths 在百分之一的卡片上是 40）。" + AREA_GRID_PRACTICE,
   "math/number_line_steps@1": "数轴分步：一条数轴上从起点走一到四步，每步自己的数（moves 的各行：by 正数是加、负数是减，不为 0；label 是这一步的名字，如「整十」，不写时程序写出 +5、−3）；unknown 写题目问的是哪个数：end 时题目给起点和各步（38 + 5），程序算各个落点和终点；start 时题目给终点和各步（? + 3 = 8），程序倒着算起点；move 时题目给起点和终点（从 5 数到 12），程序算这一步，不写 moves；start 属于 end 和 move，end 属于 start 和 move，moves 属于 end 和 start；via 是 next_ten 时越过整十的一步画成两跳，先到这个整十再跳剩下的（38 + 5 画成 38 → 40 → 43），next_whole 时在整数处一样拆，拆开的两跳由程序算；start、end 和 by 照题目写出的样子写成文字（38、-3、0.75、3/4、1 3/4），程序按写出的单位画刻度（6/8 是八分之一）；mixed 时大于 1 的分数写成带分数；图下写出算式（38 + 2 + 3 = 43），reveal 关上时题目问的数写成「?」（reveal 默认打开）；程序算出每个落点、终点和算式；shown 是画出前几步（0 到步数），不写时全部画出；线按全部的步定大小，所以 shown 变时卡片大小不变，没画完时只画到已跳到的点，不画终点；等距的跳（3 跳每跳 4）用 number_line_skips；课中可以改变起点、终点、每一步的数、画出几步，或是否写出答案。",
   "math/number_line_skips@1": "数轴等距跳：从起点（start，默认 0）一跳一跳等距地跳，每跳 size（大于 0），跳 count 次（1 到 24）；unknown 写题目问的是哪个数：end 时题目给每跳多少和跳几次（4 跳每跳 3），程序算终点和每个落点，direction 写往前（forward，加）还是往回（back，减）；count 时题目给起点、终点和每跳多少（从 0 到 12 每跳 3），程序算跳几次，终点不是整跳时画出整跳再画剩下的一段，写出余数（14 ÷ 3 = 4 余 2），终点在起点左边时往回跳；size 时题目给起点、终点和跳几次（12 分 4 跳），程序算每跳多少，不是整数时照样准确地算（7 分 3 跳每跳 7/3），刻度跟着这个数；size 属于 end 和 count，count 属于 end 和 size，end 属于 count 和 size，direction 只属于 end；start、size 和 end 照题目写出的样子写成文字（12、0.5、2/3），程序按写出的单位画刻度；mixed 时大于 1 的分数写成带分数；图下写出乘法或除法（4 × 3 = 12、12 ÷ 3 = 4），reveal 关上时题目问的数写成「?」，跳照画（reveal 默认打开）；程序算出每个落点、终点、跳的次数、每跳多少和余数；每步不一样的路线用 number_line_steps；课中可以改变起点、每跳多少、跳几次、终点，或是否写出答案。",
   "math/number_line_points@1": "数轴上的几个数：两到八个数各画一个点在同一条数轴上（values 的各行：value 是这个数，照题目写出的样子写成文字（-3、0.37、1/2、1 3/4），程序按写出的单位画（6/8 是八分之一）；label 是这个点代表什么，如人名或「不可能」，写在点上，不写时写这个数）；数可以是整数、小数、分数或负数，单位可以各不相同；刻度由程序定；show 写程序再算出并画出什么：none 只画点，order 在图下从小到大写出顺序（−3 < 1/2 < 2.5，相等的用 =），gaps 在每两个相邻的数之间画弧写出它们的差，from_zero 从 0 到每个数画弧写出它到 0 的距离；zoom 时线下多画一条，把第一个数所在的那一格放大成十份（0.37 在 0.3 到 0.4 之间）；mixed 时大于 1 的分数写成带分数；reveal 关上时顺序、差和距离写成「?」，点照画（reveal 默认打开）；程序算出顺序、最大和最小的数、相邻的差和到 0 的距离；同一个数的几种写法用 number_line_names，分数条上比较分数用 fraction_strips；课中可以改变每个数、show，或是否写出答案。",
@@ -167,6 +169,20 @@ export function routeBTargetTerms(capabilities: readonly unknown[]): Record<stri
 /** The term a practice target on `parameter` of this card states, when a `ROUTE_B_SET_FIRST` parameter re-expresses it. */
 export function routeBTargetTerm(capability: RouteBComponent, parameter: string): string | undefined {
   return Object.entries(ROUTE_B_SET_FIRST[capability] ?? {}).find(([, values]) => values.includes(parameter))?.[0];
+}
+
+/** OLL decision 0049: an area grid can count only hundredths, even when the card omits its default unit. */
+function isAreaGrid(capability: unknown, args: Record<string, unknown>): boolean {
+  return capability === "math/hundred_grid@1" && typeof args.area === "string" && Object.hasOwn(HUNDRED_GRID_AREAS, args.area);
+}
+
+export function routeBImpliedTargetTerm(capability: RouteBComponent, term: string, card: ComponentCardState): string | undefined {
+  return term === "unit" && isAreaGrid(capability, card.args) ? "hundredths" : undefined;
+}
+
+/** Standalone practice requests do not include the full component guide. */
+export function routeBPracticeGuide(capability: unknown, args: Record<string, unknown>) {
+  return isAreaGrid(capability, args) ? { practice_guide: AREA_GRID_PRACTICE } : {};
 }
 
 type MomentSet = { action: string; card?: { section: number; item: number }; parameter?: string; timing?: unknown };

@@ -447,9 +447,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node4 {
-      constructor(label2) {
+      constructor(label) {
         super();
-        this.label = label2;
+        this.label = label;
         this.names = {};
       }
       render({ _n }) {
@@ -457,14 +457,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node4 {
-      constructor(label2) {
+      constructor(label) {
         super();
-        this.label = label2;
+        this.label = label;
         this.names = {};
       }
       render({ _n }) {
-        const label2 = this.label ? ` ${this.label}` : "";
-        return `break${label2};` + _n;
+        const label = this.label ? ` ${this.label}` : "";
+        return `break${label};` + _n;
       }
     };
     var Throw = class extends Node4 {
@@ -876,12 +876,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label2) {
-        return this._leafNode(new Label(label2));
+      label(label) {
+        return this._leafNode(new Label(label));
       }
       // `break` statement
-      break(label2) {
-        return this._leafNode(new Break(label2));
+      break(label) {
+        return this._leafNode(new Break(label));
       }
       // `return` statement
       return(value2) {
@@ -9298,24 +9298,24 @@ function planNumberLineTicks(content) {
     const tickValue = Number((index * unit5).toPrecision(12));
     const major = index % subdivisions === 0;
     const labelled = labels === "all" || labels === "major" && major;
-    let label2;
+    let label;
     if (labelled) {
       if (format === "fraction" || format === "mixed") {
         const common2 = gcd(step, subdivisions);
         const denominator = subdivisions / common2;
         const numerator = index * (step / common2);
         if (numerator % denominator === 0) {
-          label2 = { kind: "text", text: formatDecimal(numerator / denominator, 1) };
+          label = { kind: "text", text: formatDecimal(numerator / denominator, 1) };
         } else {
           const negative = numerator < 0;
           const size = Math.abs(numerator);
-          label2 = format === "mixed" && size > denominator ? { kind: "fraction", negative, whole: Math.floor(size / denominator), numerator: size % denominator, denominator } : { kind: "fraction", negative, numerator: size, denominator };
+          label = format === "mixed" && size > denominator ? { kind: "fraction", negative, whole: Math.floor(size / denominator), numerator: size % denominator, denominator } : { kind: "fraction", negative, numerator: size, denominator };
         }
       } else {
-        label2 = format === "integer" && !Number.isInteger(tickValue) ? void 0 : { kind: "text", text: formatDecimal(tickValue, format === "integer" ? 1 : unit5) };
+        label = format === "integer" && !Number.isInteger(tickValue) ? void 0 : { kind: "text", text: formatDecimal(tickValue, format === "integer" ? 1 : unit5) };
       }
     }
-    ticks.push({ value: tickValue, major, ...label2 ? { label: label2 } : {} });
+    ticks.push({ value: tickValue, major, ...label ? { label } : {} });
   }
   return ticks;
 }
@@ -9566,11 +9566,11 @@ function baseTenMat(raw) {
 }
 var set = (values, index, value2) => values.map((x, i3) => i3 === index ? value2 : x);
 var loose = (mat, p) => mat.counts[p] - (hasTray(mat.columns, p) ? mat.trays[p] : 0);
-function applyBaseTenTap(mat, tap5) {
-  const p = tap5.place;
+function applyBaseTenTap(mat, tap7) {
+  const p = tap7.place;
   if (!Number.isInteger(p) || p < 0 || p >= mat.columns)
     return { ok: false, reason: "no_tray" };
-  if (tap5.kind === "gather") {
+  if (tap7.kind === "gather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] >= BASE_TEN_TRADE_LIMITS.tray)
@@ -9579,14 +9579,14 @@ function applyBaseTenTap(mat, tap5) {
       return { ok: false, reason: "none_loose" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] + 1) } };
   }
-  if (tap5.kind === "ungather") {
+  if (tap7.kind === "ungather") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] <= 0)
       return { ok: false, reason: "tray_empty" };
     return { ok: true, mat: { ...mat, trays: set(mat.trays, p, mat.trays[p] - 1) } };
   }
-  if (tap5.kind === "make") {
+  if (tap7.kind === "make") {
     if (!hasTray(mat.columns, p))
       return { ok: false, reason: "no_tray" };
     if (mat.trays[p] === 0)
@@ -9651,7 +9651,7 @@ function baseTenSliderStop(mat, place5, direction) {
     return { ok: false, reason: "no_tray" };
   const steps2 = [];
   let current2 = mat;
-  const tap5 = (kind, at3) => {
+  const tap7 = (kind, at3) => {
     const result = applyBaseTenTap(current2, { kind, place: at3 });
     if (!result.ok)
       return result.reason;
@@ -9662,16 +9662,16 @@ function baseTenSliderStop(mat, place5, direction) {
   let refused;
   if (direction < 0) {
     while (!refused && current2.trays[place5] < BASE_TEN_TRADE_LIMITS.tray)
-      refused = tap5("gather", place5);
-    refused ??= tap5("make", place5);
+      refused = tap7("gather", place5);
+    refused ??= tap7("make", place5);
     if (!refused && current2.counts[place5 + 1] > drawnMost(mat.columns, place5 + 1))
       refused = "no_room";
   } else {
     while (!refused && current2.trays[place5] > 0)
-      refused = tap5("ungather", place5);
-    refused ??= tap5("break", place5 + 1);
+      refused = tap7("ungather", place5);
+    refused ??= tap7("break", place5 + 1);
     while (!refused && current2.trays[place5] > 0)
-      refused = tap5("ungather", place5);
+      refused = tap7("ungather", place5);
   }
   return refused ? { ok: false, reason: refused } : { ok: true, steps: steps2, mat: current2 };
 }
@@ -10009,11 +10009,11 @@ function placeValueChartState(raw) {
   };
 }
 var disksOf = (state) => Object.fromEntries(state.columns.map((place5, i3) => [place5, state.counts[i3]]));
-function applyPlaceValueTap(state, tap5) {
-  const index = state.columns.indexOf(tap5.place);
+function applyPlaceValueTap(state, tap7) {
+  const index = state.columns.indexOf(tap7.place);
   if (index < 0)
     return { ok: false, reason: "no_place" };
-  if (tap5.tap === "take_out") {
+  if (tap7.tap === "take_out") {
     if (state.mode !== "apart")
       return { ok: false, reason: "wrong_mode" };
     if (state.counts[index] === 0)
@@ -10023,11 +10023,11 @@ function applyPlaceValueTap(state, tap5) {
       state: { ...state, counts: state.counts.map((count3, i3) => i3 === index ? 0 : count3), pulled: state.pulled.map((pulled, i3) => i3 === index ? pulled + state.counts[index] : pulled) }
     };
   }
-  if (tap5.tap !== "add" && tap5.tap !== "remove")
+  if (tap7.tap !== "add" && tap7.tap !== "remove")
     return { ok: false, reason: "wrong_mode" };
   if (state.mode !== "build")
     return { ok: false, reason: "wrong_mode" };
-  const result = tap5.tap === "add" ? placeValueAddDisk(disksOf(state), tap5.place) : placeValueRemoveDisk(disksOf(state), tap5.place);
+  const result = tap7.tap === "add" ? placeValueAddDisk(disksOf(state), tap7.place) : placeValueRemoveDisk(disksOf(state), tap7.place);
   if (!result.ok)
     return { ok: false, reason: result.reason };
   return { ok: true, state: { ...state, counts: state.columns.map((place5) => result.chart[place5]) } };
@@ -10281,17 +10281,17 @@ function placeValueTradeBreakOne(state, place5) {
 function placeValueTradeDown(state, place5) {
   return state.problem.op === "+" ? placeValueTradeBringDown(state, place5) : placeValueTradeTakeAway(state, place5);
 }
-function applyPlaceValueTradeTap(state, tap5) {
+function applyPlaceValueTradeTap(state, tap7) {
   if ((state.finished ?? 0) > 0)
     return refuse("demonstrating");
-  if (tap5.tap === "trade" && state.problem.op === "-")
-    return has(state, tap5.place) && !isTaken(state, tap5.place) ? refuse("not_down") : refuse("wrong_op");
-  if (tap5.tap === "down")
-    return placeValueTradeDown(state, tap5.place);
-  if (tap5.tap === "trade")
-    return placeValueTradeTradeTen(state, tap5.place);
-  if (tap5.tap === "break")
-    return placeValueTradeBreakOne(state, tap5.place);
+  if (tap7.tap === "trade" && state.problem.op === "-")
+    return has(state, tap7.place) && !isTaken(state, tap7.place) ? refuse("not_down") : refuse("wrong_op");
+  if (tap7.tap === "down")
+    return placeValueTradeDown(state, tap7.place);
+  if (tap7.tap === "trade")
+    return placeValueTradeTradeTen(state, tap7.place);
+  if (tap7.tap === "break")
+    return placeValueTradeBreakOne(state, tap7.place);
   return refuse("wrong_op");
 }
 function placeValueTradeColumnFinished(state, place5) {
@@ -10656,9 +10656,9 @@ function placeValueTradeHowTo(raw) {
   const words2 = PLACE_VALUE_TRADE_WORDS[placeValueTradeLanguage(raw)];
   return raw?.operation === "subtract" ? words2.howto.sub : words2.howto.add;
 }
-function placeValueTradeRefusalText(state, tap5, language = "en-US") {
+function placeValueTradeRefusalText(state, tap7, language = "en-US") {
   const words2 = PLACE_VALUE_TRADE_WORDS[language] ?? PLACE_VALUE_TRADE_WORDS["en-US"];
-  const result = applyPlaceValueTradeTap(state, tap5);
+  const result = applyPlaceValueTradeTap(state, tap7);
   if (result.ok)
     return "";
   const r = words2.refusal;
@@ -10666,7 +10666,7 @@ function placeValueTradeRefusalText(state, tap5, language = "en-US") {
     case "not_enough":
       return r.not_enough(result.have, result.need);
     case "none_to_break":
-      return cell(state, tap5.place).top + cell(state, tap5.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap5.place, language)) : r.empty;
+      return cell(state, tap7.place).top + cell(state, tap7.place).answer ? r.none_to_break(placeValueTradeUnitWord(tap7.place, language)) : r.empty;
     case "not_needed":
       return result.taken ? r.not_needed_taken(placeValueColumnName(result.right, language)) : r.not_needed(placeValueColumnName(result.right, language), result.have, result.need);
     case "not_down":
@@ -10773,14 +10773,14 @@ function makeTenFullFrame(state) {
 var makeTenComplete = (state) => makeTenFullFrame(state) !== -1;
 var makeTenDemonstrating = (state) => (state.filled ?? makeTenAddend(state.problem, state.problem.big)) > makeTenAddend(state.problem, state.problem.big);
 var withMoved = (state, moved) => ({ ...state, moved });
-function applyMakeTenTap(state, tap5) {
-  const f = tap5.place;
+function applyMakeTenTap(state, tap7) {
+  const f = tap7.place;
   if (f !== 0 && f !== 1)
     return { ok: false, reason: "none" };
   if (makeTenDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
   const here = makeTenFrame(state, f), other = makeTenFrame(state, 1 - f);
-  if (tap5.tap === "back") {
+  if (tap7.tap === "back") {
     if (!here.visitors)
       return { ok: false, reason: "none" };
     return { ok: true, state: withMoved(state, state.moved - 1), to: 1 - f };
@@ -11198,18 +11198,18 @@ function placeValueTimesTenMove(state, i3) {
     return refuse2("at_target", { place: placeAt(p, k) });
   return { ok: true, state: withStage(state, i3, k + 1), anim: { kind: p.dir < 0 ? "break" : "bundle", i: i3, from: placeAt(p, k), to: placeAt(p, k + 1), size: sizeAt(p, k), becomes: sizeAt(p, k + 1) } };
 }
-function applyPlaceValueTimesTenTap(state, tap5) {
+function applyPlaceValueTimesTenTap(state, tap7) {
   if ((state.demo ?? 0) > 0)
     return refuse2("demonstrating");
   const p = state.problem;
-  if (tap5.tap === "move")
-    return placeValueTimesTenMove(state, tap5.row);
-  if (tap5.tap === "copy" || tap5.tap === "smaller") {
+  if (tap7.tap === "move")
+    return placeValueTimesTenMove(state, tap7.row);
+  if (tap7.tap === "copy" || tap7.tap === "smaller") {
     if (p.question !== "times")
       return refuse2("not_times");
-    if (tap5.tap === "smaller")
+    if (tap7.tap === "smaller")
       return refuse2("smaller", { need: p.digit });
-    if (!Number.isInteger(tap5.row) || tap5.row < 0 || tap5.row >= PLACE_VALUE_TIMES_TEN_COPIES)
+    if (!Number.isInteger(tap7.row) || tap7.row < 0 || tap7.row >= PLACE_VALUE_TIMES_TEN_COPIES)
       return refuse2("no_thing");
     const have = placeValueTimesTenBrokenCount(state);
     return refuse2(have < p.n ? "copy_short" : "copy_full", { have, need: p.digit });
@@ -11535,9 +11535,9 @@ function placeValueTimesTenDoneText(p, language = "en-US") {
   const A = placeValueNumeral(p.amount, language), B = placeValueNumeral(p.target, language), d = p.digit;
   return en ? `\u2713 ${A} = 10 \xD7 ${B}. The ${d} in ${A} is worth ten times the ${d} in ${B}; ${B} is 1/10 of ${A}.` : `\u2713 ${A} = 10 \xD7 ${B}\u3002${A} \u91CC\u7684 ${d} \u662F ${B} \u91CC\u7684 ${d} \u7684 10 \u500D\uFF1B${B} \u662F ${A} \u7684\u5341\u5206\u4E4B\u4E00\u3002`;
 }
-function placeValueTimesTenRefusalText(state, tap5, language = "en-US") {
+function placeValueTimesTenRefusalText(state, tap7, language = "en-US") {
   const words2 = wordsOf(language), r = words2.refusal, p = state.problem;
-  const result = applyPlaceValueTimesTenTap(state, tap5);
+  const result = applyPlaceValueTimesTenTap(state, tap7);
   if (result.ok)
     return "";
   const B = placeValueNumeral(p.target, language);
@@ -11700,31 +11700,31 @@ function placeValueCompareMove(state, move) {
   const next = { ...state, marked: k + 1 };
   return { ok: true, state: next, anim: { kind: move.tap === "different" ? "decide" : "same", index: k, place: pair.columns[k], a, b, done: placeValueCompareDecided(next) } };
 }
-function applyPlaceValueCompareTap(state, tap5) {
+function applyPlaceValueCompareTap(state, tap7) {
   if (placeValueCompareDemonstrating(state))
     return { ok: false, reason: "demonstrating" };
-  if (tap5.tap === "sign") {
-    const sign = placeValueCompareSignAt(tap5.place);
+  if (tap7.tap === "sign") {
+    const sign = placeValueCompareSignAt(tap7.place);
     return sign ? placeValueCompareMove(state, { tap: "sign", sign }) : { ok: false, reason: "no_sign" };
   }
-  if (tap5.tap !== "same" && tap5.tap !== "different" && tap5.tap !== "column")
+  if (tap7.tap !== "same" && tap7.tap !== "different" && tap7.tap !== "column")
     return { ok: false, reason: "no_place" };
-  if (!Number.isInteger(tap5.place) || tap5.place < 0 || tap5.place >= PLACE_VALUE_TAP_PLACES.length)
+  if (!Number.isInteger(tap7.place) || tap7.place < 0 || tap7.place >= PLACE_VALUE_TAP_PLACES.length)
     return { ok: false, reason: "no_place" };
-  const index = state.pair.columns.indexOf(placeValueTapPlace(tap5.place));
-  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap5.tap, index });
+  const index = state.pair.columns.indexOf(placeValueTapPlace(tap7.place));
+  return index < 0 ? { ok: false, reason: "no_place" } : placeValueCompareMove(state, { tap: tap7.tap, index });
 }
-var placeValueCompareTapColumn = (state, tap5) => tap5.tap === "sign" || !Number.isInteger(tap5.place) || tap5.place < 0 || tap5.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap5.place));
+var placeValueCompareTapColumn = (state, tap7) => tap7.tap === "sign" || !Number.isInteger(tap7.place) || tap7.place < 0 || tap7.place >= PLACE_VALUE_TAP_PLACES.length ? -1 : state.pair.columns.indexOf(placeValueTapPlace(tap7.place));
 function placeValueCompareDemoSteps(pair) {
   let state = placeValueCompareStart(pair);
   const steps2 = [];
   for (let index = 0; index <= pair.stop; index += 1) {
-    const tap5 = index === pair.stop && !pair.equal ? "different" : "same";
-    const result = placeValueCompareMove(state, { tap: tap5, index });
+    const tap7 = index === pair.stop && !pair.equal ? "different" : "same";
+    const result = placeValueCompareMove(state, { tap: tap7, index });
     if (!result.ok)
       throw new Error(`demonstration step refused: ${result.reason}`);
     state = result.state;
-    steps2.push({ index, tap: tap5, anim: result.anim, after: state });
+    steps2.push({ index, tap: tap7, anim: result.anim, after: state });
   }
   const signed2 = placeValueCompareMove(state, { tap: "sign", sign: pair.relation });
   if (!signed2.ok)
@@ -11945,9 +11945,9 @@ function placeValueCompareDoneText(pair, language = "en-US") {
 function placeValueCompareHowTo(raw) {
   return wordsOf2(placeValueCompareLanguage(raw)).fixedHowTo;
 }
-function placeValueCompareRefusalText(state, tap5, language = "en-US") {
+function placeValueCompareRefusalText(state, tap7, language = "en-US") {
   const words2 = wordsOf2(language);
-  const result = applyPlaceValueCompareTap(state, tap5);
+  const result = applyPlaceValueCompareTap(state, tap7);
   if (result.ok)
     return "";
   const { pair } = state, reason = result.reason;
@@ -11956,11 +11956,11 @@ function placeValueCompareRefusalText(state, tap5, language = "en-US") {
   if (reason === "not_decided")
     return words2.lock;
   if (reason === "not_true" || reason === "already_signed") {
-    const sign = placeValueCompareSignAt(tap5.place);
+    const sign = placeValueCompareSignAt(tap7.place);
     const [x, y] = placeValueCompareNumerals(pair, language);
     return reason === "not_true" ? words2.refusal.not_true(x, sign, y) : placeValueCompareDoneText(pair, language);
   }
-  const k = placeValueCompareTapColumn(state, tap5);
+  const k = placeValueCompareTapColumn(state, tap7);
   if (k < 0)
     return words2.other;
   const name = nameOf(pair.columns[k], language), a = pair.da[k], b = pair.db[k];
@@ -12411,8 +12411,8 @@ function formatTableNumber(value2) {
   const written2 = (Object.is(value2, -0) ? 0 : value2).toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 12 });
   return written2.startsWith("-") ? `\u2212${written2.slice(1)}` : written2;
 }
-function tableHeading(label2, unit5) {
-  const text8 = typeof label2 === "string" && label2.trim() ? label2.trim() : "";
+function tableHeading(label, unit5) {
+  const text8 = typeof label === "string" && label.trim() ? label.trim() : "";
   if (!text8)
     return null;
   return nameWithUnit(text8, typeof unit5 === "string" ? unit5 : "");
@@ -13550,12 +13550,12 @@ function fitText(text8, width, size) {
   return { size: Math.max(TAPE_MIN_FONT, fits(two2)), lines: two2 };
 }
 function labelColumn(labels, most) {
-  const named = labels.filter((label2) => !!label2);
+  const named = labels.filter((label) => !!label);
   if (!named.length)
     return { column: 0, room: 0, size: 18 };
-  const column = Math.min(most, Math.max(...named.map((label2) => tapeTextWidth(label2, 18))) + 16);
+  const column = Math.min(most, Math.max(...named.map((label) => tapeTextWidth(label, 18))) + 16);
   const room2 = column - 16;
-  return { column, room: room2, size: Math.min(...named.map((label2) => fitText(label2, room2, 18).size)) };
+  return { column, room: room2, size: Math.min(...named.map((label) => fitText(label, room2, 18).size)) };
 }
 var segmentFloor = (text8, size = 22) => Math.max(28, tapeTextWidth(text8, size) + 14);
 function barSegments(values, texts, track) {
@@ -13616,11 +13616,11 @@ function planPartWholeBar(picture) {
 var cellText = (value2) => value2 === null ? "?" : amountText(value2);
 var FACTOR_FONT = 16;
 function spreadLabels(labels, low, high, font, gap = 8) {
-  const needed = labels.reduce((sum, label2) => sum + label2.width + gap, 0);
+  const needed = labels.reduce((sum, label) => sum + label.width + gap, 0);
   const scale2 = needed > high - low ? Math.max(10 / font, (high - low) / needed) : 1;
-  const widths = labels.map((label2) => label2.width * scale2);
+  const widths = labels.map((label) => label.width * scale2);
   const order = labels.map((_, index) => index).sort((a, b) => labels[a].x - labels[b].x || a - b);
-  const at3 = labels.map((label2) => label2.x);
+  const at3 = labels.map((label) => label.x);
   let previous;
   for (const index of order) {
     at3[index] = Math.max(at3[index], low + widths[index] / 2);
@@ -14328,8 +14328,8 @@ var RATIO_TABLE_COMPONENT = {
     const places2 = rowsOf6(args).map((row) => placeOf(row, count3));
     if (places2.every((place5) => place5 === 0) || places2[index] === void 0)
       return void 0;
-    const label2 = quantitiesOf(args)[places2[index]]?.label;
-    return typeof label2 === "string" && label2.trim() ? { key: "rows.*@quantity", values: { quantity: label2 } } : { key: "rows.*@place", values: { q: places2[index] + 1 } };
+    const label = quantitiesOf(args)[places2[index]]?.label;
+    return typeof label === "string" && label.trim() ? { key: "rows.*@quantity", values: { quantity: label } } : { key: "rows.*@place", values: { q: places2[index] + 1 } };
   },
   valid: valid3,
   settle: settle11,
@@ -14550,6 +14550,7 @@ var SHARE_COMPONENT = {
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/fraction-common.js
 var FRACTION_COMPONENTS_PLUGIN_VERSION = "0.21.0";
+var TEACHING_INSTRUMENTS_PLUGIN_VERSION = "0.28.0";
 var FRACTION_MAX_DENOMINATOR = 12;
 var FRACTION_MAX_WHOLES = 6;
 var FRACTION_MAX_PIECES = 24;
@@ -14623,7 +14624,7 @@ function deriveFractionParts(args, frame = {}) {
   const numerator = numeratorOf(args), denominator = denominatorOf(args), split = splitOf2(args);
   const wholes = Math.max(Number(frame.wholes) || 0, wholesFor(numerator, denominator));
   const shape = SHAPES.includes(args.shape) ? args.shape : "bar";
-  const label2 = textOf(args.label);
+  const label = textOf(args.label);
   return {
     picture: "fraction_parts",
     numerator,
@@ -14635,7 +14636,7 @@ function deriveFractionParts(args, frame = {}) {
     grid: rectangleGrid(denominator),
     written: fractionPartsWritten(numerator, denominator, split, args.as_mixed === true),
     reveal: args.reveal !== false,
-    ...label2 ? { whole_name: label2 } : {}
+    ...label ? { whole_name: label } : {}
   };
 }
 function settle14(args, previous, lesson) {
@@ -14711,17 +14712,27 @@ var SIGNATURE15 = [
     rows: { fields: [
       { name: "numerator", meaning: "the strip's numerator: parts shaded, at most its denominator (one whole)", type: "integer", required: true, allowed: { min: 0, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
       { name: "denominator", meaning: "the strip's denominator: equal parts it is cut into", type: "integer", required: true, allowed: { min: 1, max: FRACTION_MAX_DENOMINATOR }, access: "adjustable" },
-      { name: "label", meaning: "what the strip stands for (Ana's ribbon), written on its left; the program writes the strip's fraction on its right, so a label that is only a fraction is not drawn", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
+      { name: "label", meaning: "what the strip stands for (Ana's ribbon), written on its left; the program writes the strip's fraction beside it, so a label that is only a fraction is not drawn", type: "text", required: false, allowed: { max_length: FRACTION_LABEL_LENGTH }, access: "hidden" }
     ] }
   },
   { name: "common_unit", meaning: "every strip recut to the least common denominator (at most 24), written beside it (2/3 = 4/6)", type: "boolean", required: false, default: false, access: "adjustable" },
-  { name: "reveal", meaning: "the fractions written in order under the strips (1/5 < 1/3 < 1/2), instead of ? between them", type: "boolean", required: false, default: true, access: "adjustable" }
+  { name: "reveal", meaning: "the fractions written in order under the strips (1/5 < 1/3 < 1/2), instead of ? between them", type: "boolean", required: false, default: true, access: "adjustable" },
+  {
+    name: "aligned",
+    meaning: "the strips pushed together, a dashed line where each shaded part ends (once 'reveal' is true), to compare the lengths directly",
+    type: "boolean",
+    required: false,
+    default: false,
+    access: "adjustable",
+    since: TEACHING_INSTRUMENTS_PLUGIN_VERSION,
+    model: "sets"
+  }
 ];
 var rowsOf7 = (args) => Array.isArray(args.strips) ? args.strips : [];
 var stripsOf = (args) => rowsOf7(args).map((row) => {
   const denominator = integerOf(row.denominator, 1, 1, FRACTION_MAX_DENOMINATOR);
-  const label2 = stripNameOf(row.label);
-  return { numerator: integerOf(row.numerator, 0, 0, FRACTION_MAX_DENOMINATOR), denominator, ...label2 ? { label: label2 } : {} };
+  const label = stripNameOf(row.label);
+  return { numerator: integerOf(row.numerator, 0, 0, FRACTION_MAX_DENOMINATOR), denominator, ...label ? { label } : {} };
 });
 var compareStrips = (a, b) => a.numerator * b.denominator - b.numerator * a.denominator;
 function fractionOrder(strips) {
@@ -14740,8 +14751,36 @@ function deriveFractionStrips(args) {
     common: commonDenominator(strips),
     common_unit: args.common_unit === true,
     order: fractionOrder(strips),
-    reveal: args.reveal !== false
+    reveal: args.reveal !== false,
+    ...args.aligned === true ? { aligned: true } : {}
   };
+}
+function stripCutAllowed(picture, index, denominator) {
+  const strip = picture.strips[index];
+  if (!strip || denominator < 1 || denominator < strip.numerator || denominator > FRACTION_MAX_DENOMINATOR)
+    return false;
+  return !picture.common_unit || commonDenominator(picture.strips.map((strip2, at3) => at3 === index ? { ...strip2, denominator } : strip2)) <= FRACTION_MAX_PIECES;
+}
+function tap2(args, _frame, piece) {
+  const picture = deriveFractionStrips(args);
+  if (!picture.reveal)
+    return void 0;
+  if (piece.kind === "align")
+    return { path: "aligned", value: !picture.aligned };
+  const index = piece.kind === "part" ? Math.floor(piece.place / 100) : piece.place;
+  const strip = picture.strips[index], name = rowsOf7(args)[index]?.name;
+  if (!strip || !name)
+    return void 0;
+  if (piece.kind === "part") {
+    const part = piece.place % 100;
+    if (part >= strip.denominator)
+      return void 0;
+    return { path: `strips.${name}.numerator`, value: part + 1 === strip.numerator ? part : part + 1 };
+  }
+  if (piece.kind !== "more" && piece.kind !== "fewer")
+    return void 0;
+  const denominator = strip.denominator + (piece.kind === "more" ? 1 : -1);
+  return stripCutAllowed(picture, index, denominator) ? { path: `strips.${name}.denominator`, value: denominator } : void 0;
 }
 function settle15(_args, previous) {
   return { frame: previous ?? {}, records: [] };
@@ -14773,7 +14812,7 @@ function limits15(args, _frame, address) {
       return { type: "integer", min: 1, max: FRACTION_MAX_DENOMINATOR };
     return void 0;
   }
-  return address.parameter.name === "common_unit" || address.parameter.name === "reveal" ? { type: "boolean" } : void 0;
+  return ["common_unit", "reveal", "aligned"].includes(address.parameter.name) ? { type: "boolean" } : void 0;
 }
 function valid5(args) {
   const strips = stripsOf(args);
@@ -14814,21 +14853,28 @@ var FRACTION_STRIPS_COMPONENT = {
     "strips.*@numerator_named": "{label}\uFF1A\u5206\u5B50",
     "strips.*@denominator_named": "{label}\uFF1A\u5206\u6BCD",
     common_unit: "\u901A\u5206",
-    reveal: "\u5199\u51FA\u7B54\u6848"
+    reveal: "\u5199\u51FA\u7B54\u6848",
+    aligned: "\u8D34\u5728\u4E00\u8D77\u6BD4",
+    more: "\u66F4\u591A\u8C03\u6574"
   },
   // Two adjustable fields in a row (decision 0037 §9): each control names its field, and the row's name when it has one.
   rowLabel: (args, parameter, index, field) => {
     if (parameter !== "strips" || field !== "numerator" && field !== "denominator")
       return void 0;
-    const label2 = stripNameOf(rowsOf7(args)[index]?.label);
-    return label2 ? { key: `strips.*@${field}_named`, values: { label: label2 } } : { key: `strips.*@${field}` };
+    const label = stripNameOf(rowsOf7(args)[index]?.label);
+    return label ? { key: `strips.*@${field}_named`, values: { label } } : { key: `strips.*@${field}` };
   },
   valid: valid5,
   settle: settle15,
   dependents: dependents3,
   limits: limits15,
   derive: (args) => deriveFractionStrips(args),
-  facts: facts14
+  facts: facts14,
+  tap: tap2,
+  // The strips are worked with on the picture; the sliders and switches wait in the section the learner opens.
+  secondary: () => true,
+  // The fractions are the question, written on the card; only their order is held back.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/hundred-grid-component.js
@@ -14836,15 +14882,42 @@ var HUNDRED_GRID_COMPONENT_ID = "math/hundred_grid";
 var HUNDRED_GRID_COMPONENT_FEATURE = "plugin:math/hundred-grid@1";
 var HUNDRED_GRID_MAX_WHOLES = 2;
 var UNITS = ["hundredths", "tenths"];
+var HUNDRED_GRID_AREAS = {
+  square_decimeter: { whole: "dm", cell: "cm" },
+  square_meter: { whole: "m", cell: "dm" }
+};
+var HUNDRED_GRID_SIDE = 10;
 var SIGNATURE16 = [
   { name: "shaded", meaning: "how many are shaded: hundredths (0 to 200; past 100 on a second square), or tenths when 'unit' is tenths (0 to 20)", type: "integer", required: true, default: 35, allowed: { min: 0, max: 100 * HUNDRED_GRID_MAX_WHOLES }, access: "adjustable" },
   { name: "unit", meaning: "each square cut into 100 small squares (hundredths) or into 10 columns (tenths); the lesson may switch it, and the program converts 'shaded' with it (6 tenths become 60 hundredths), so a 'shaded' set in the same moment is in the new unit; the learner cannot switch it", type: "choice", required: false, default: "hundredths", allowed: { choices: UNITS }, access: "adjustable" },
   { name: "show_fraction", meaning: "the fraction written under the squares, in lowest terms too (35/100 = 7/20)", type: "boolean", required: false, default: true, access: "adjustable" },
   { name: "show_decimal", meaning: "the decimal written under the squares (0.35)", type: "boolean", required: false, default: true, access: "adjustable" },
-  { name: "show_percent", meaning: "the percent written under the squares (35%)", type: "boolean", required: false, default: false, access: "adjustable" }
+  { name: "show_percent", meaning: "the percent written under the squares (35%)", type: "boolean", required: false, default: false, access: "adjustable" },
+  {
+    name: "area",
+    meaning: "written only in a lesson about area units: what the whole square is, square_decimeter (1 dm\xB2, each small square 1 cm\xB2) or square_meter (1 m\xB2, each small square 1 dm\xB2), with 'unit' hundredths; the program then writes the side lengths, the squares in a column, the columns filled and the area, in place of the fraction, decimal and percent",
+    type: "choice",
+    required: false,
+    default: "none",
+    allowed: { choices: ["none", "square_decimeter", "square_meter"] },
+    access: "adjustable",
+    since: TEACHING_INSTRUMENTS_PLUGIN_VERSION,
+    model: "sets"
+  },
+  {
+    name: "reveal",
+    meaning: "the numbers the program works out are written; false writes ? in their place, while the learner predicts, until the lesson sets it true",
+    type: "boolean",
+    required: false,
+    default: true,
+    access: "adjustable",
+    since: TEACHING_INSTRUMENTS_PLUGIN_VERSION,
+    model: "sets"
+  }
 ];
 var unitOf2 = (args) => args.unit === "tenths" ? "tenths" : "hundredths";
 var perWhole = (unit5) => unit5 === "tenths" ? 10 : 100;
+var areaOf = (args) => typeof args.area === "string" && Object.hasOwn(HUNDRED_GRID_AREAS, args.area) ? args.area : void 0;
 var shadedOf2 = (args) => integerOf(args.shaded, 35, 0, 100 * HUNDRED_GRID_MAX_WHOLES);
 var gridsFor = (shaded, per) => Math.max(1, Math.ceil(shaded / per));
 function decimalText(shaded, per) {
@@ -14854,35 +14927,56 @@ function decimalText(shaded, per) {
 var percentText = (shaded, per) => `${shaded * 100 / per}%`;
 function deriveHundredGrid(args, frame = {}) {
   const unit5 = unitOf2(args), per = perWhole(unit5), shaded = shadedOf2(args);
-  const divisor2 = gcd3(shaded, per) || per;
+  const area = areaOf(args);
   return {
     picture: "hundred_grid",
     unit: unit5,
     per_whole: per,
     shaded,
     grids: Math.max(Number(frame.grids) || 0, gridsFor(shaded, per)),
+    ...writtenForms(shaded, per),
+    show: { fraction: args.show_fraction !== false, decimal: args.show_decimal !== false, percent: args.show_percent === true },
+    ...area ? { area: { ...HUNDRED_GRID_AREAS[area] } } : {},
+    ...area || frame.area === true ? { area_room: true } : {},
+    ...args.reveal === false ? { hidden: true } : {}
+  };
+}
+function writtenForms(shaded, per) {
+  const divisor2 = gcd3(shaded, per) || per;
+  return {
     fraction: { numerator: shaded, denominator: per },
     lowest: { numerator: shaded / divisor2, denominator: per / divisor2 },
     decimal: decimalText(shaded, per),
-    percent: percentText(shaded, per),
-    show: { fraction: args.show_fraction !== false, decimal: args.show_decimal !== false, percent: args.show_percent === true }
+    percent: percentText(shaded, per)
   };
+}
+var columnPieces = (picture) => picture.per_whole / HUNDRED_GRID_SIDE;
+function hundredGridColumns(picture) {
+  const each = columnPieces(picture);
+  return { each, full: Math.floor(picture.shaded / each), extra: picture.shaded % each };
 }
 function settle16(args, previous, lesson) {
   const own2 = lesson ?? args;
-  return settleCount("grids", gridsFor(shadedOf2(own2), perWhole(unitOf2(own2))), previous, "the lesson shaded past the squares drawn: the card draws a second square");
+  const settled = settleCount("grids", gridsFor(shadedOf2(own2), perWhole(unitOf2(own2))), previous, "the lesson shaded past the squares drawn: the card draws a second square");
+  return areaOf(own2) ? { ...settled, frame: { ...settled.frame, area: true } } : settled;
 }
 function limits16(args, frame, address) {
   const per = perWhole(unitOf2(args));
   const grids = Math.max(Number(frame.grids) || 0, gridsFor(shadedOf2(args), per));
   if (address.parameter.name === "shaded")
     return { type: "integer", min: 0, max: grids * per };
+  if (address.parameter.name === "area")
+    return areaOf(args) ? { type: "choice", choices: Object.keys(HUNDRED_GRID_AREAS) } : void 0;
+  if (areaOf(args))
+    return void 0;
   return ["show_fraction", "show_decimal", "show_percent"].includes(address.parameter.name) ? { type: "boolean" } : void 0;
 }
 function valid6(args) {
   if (args.shaded !== void 0 && !Number.isInteger(args.shaded))
     return { reason: `'shaded' is ${args.shaded} ${unitOf2(args)}: the squares shade whole ${unitOf2(args) === "tenths" ? "columns" : "small squares"} only` };
   const unit5 = unitOf2(args), shaded = shadedOf2(args);
+  if (unit5 === "tenths" && areaOf(args))
+    return { reason: "'area' counts small squares: write it with 'unit' hundredths" };
   if (unit5 === "tenths" && shaded > 10 * HUNDRED_GRID_MAX_WHOLES)
     return { reason: `'shaded' is ${shaded} tenths: at most ${10 * HUNDRED_GRID_MAX_WHOLES} (two wholes)` };
   return true;
@@ -14896,8 +14990,25 @@ function dependents4(args, changed, previous) {
     records: [{ field: "shaded", from: { shaded: from, unit: unitOf2(previous) }, to: { shaded: to, unit: unitOf2(args) }, reason: "the lesson switched the unit: the same amount in the new unit" }]
   };
 }
+function tap3(args, frame, piece) {
+  const picture = deriveHundredGrid(args, frame);
+  if (picture.hidden)
+    return void 0;
+  const { each, full } = hundredGridColumns(picture), most = picture.grids * picture.per_whole;
+  const to = piece.kind === "fill" ? piece.place * each : piece.kind === "add" ? (full + 1) * each : piece.kind === "all" ? most : piece.kind === "clear" ? 0 : void 0;
+  return to === void 0 ? void 0 : { path: "shaded", value: Math.min(most, to) };
+}
 function facts15(args) {
   const picture = deriveHundredGrid(args);
+  if (picture.area) {
+    const { whole: whole11, cell: cell2 } = picture.area, { each, full, extra: extra2 } = hundredGridColumns(picture);
+    return [
+      { name: "area", value: picture.shaded, text: `${picture.shaded} ${cell2}\xB2`, meaning: "the area of the small squares filled" },
+      { name: "columns", value: full, text: `${each} \xD7 ${full}${extra2 ? ` + ${extra2}` : ""} = ${picture.shaded}`, meaning: "the small squares filled, counted by columns" },
+      { name: "sides", value: HUNDRED_GRID_SIDE, text: `1 ${whole11} = ${HUNDRED_GRID_SIDE} ${cell2}`, meaning: "the whole square's side, in small squares' sides" },
+      { name: "whole_area", value: picture.per_whole, text: `1 ${whole11}\xB2 = ${picture.per_whole} ${cell2}\xB2`, meaning: "the whole square's area, in small squares" }
+    ];
+  }
   const value2 = picture.shaded / picture.per_whole;
   return [
     { name: "fraction", value: value2, text: plainFractionText(picture.fraction.numerator, picture.fraction.denominator), meaning: `the ${picture.unit} shaded, as a fraction of one whole` },
@@ -14913,13 +15024,30 @@ var HUNDRED_GRID_COMPONENT = {
   plugin: { id: "math", version: FRACTION_COMPONENTS_PLUGIN_VERSION },
   meaning: "hundredths or tenths shaded on a square, column by column, a second square past one whole; the program works out the fraction, decimal and percent",
   signature: SIGNATURE16,
-  labels: { shaded: "\u6D82\u8272\u683C\u6570", "shaded?unit=tenths": "\u6D82\u8272\u5217\u6570", unit: "\u683C\u5B50", show_fraction: "\u5199\u51FA\u5206\u6570", show_decimal: "\u5199\u51FA\u5C0F\u6570", show_percent: "\u5199\u51FA\u767E\u5206\u6570" },
+  labels: {
+    shaded: "\u6D82\u8272\u683C\u6570",
+    "shaded?unit=tenths": "\u6D82\u8272\u5217\u6570",
+    unit: "\u683C\u5B50",
+    show_fraction: "\u5199\u51FA\u5206\u6570",
+    show_decimal: "\u5199\u51FA\u5C0F\u6570",
+    show_percent: "\u5199\u51FA\u767E\u5206\u6570",
+    area: "\u6574\u4E2A\u6B63\u65B9\u5F62",
+    "area:square_decimeter": "1 \u5E73\u65B9\u5206\u7C73",
+    "area:square_meter": "1 \u5E73\u65B9\u7C73",
+    reveal: "\u5199\u51FA\u7B54\u6848",
+    more: "\u66F4\u591A\u8C03\u6574"
+  },
   valid: valid6,
   settle: settle16,
   dependents: dependents4,
   limits: limits16,
   derive: (args, frame) => deriveHundredGrid(args, frame),
-  facts: facts15
+  facts: facts15,
+  tap: tap3,
+  // On an area card the picture itself is worked with; elsewhere the amount is, and what is written about it is not.
+  secondary: (args, path2) => path2 !== "shaded" || areaOf(args) !== void 0,
+  // The squares filled are what 10 × 7 = ? asks for.
+  withholds: (args) => args.reveal === false ? ["shaded"] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-common.js
@@ -15776,8 +15904,8 @@ var rowsOf9 = (args) => Array.isArray(args.values) ? args.values : [];
 var labelOf2 = pointNameOf;
 var pointsOf2 = (args) => rowsOf9(args).map((row) => {
   const unit5 = unitOf3(row.unit);
-  const label2 = labelOf2(row.label);
-  return { value: exactOf(row.value, unit5), unit: unit5, ...label2 ? { label: label2 } : {} };
+  const label = labelOf2(row.label);
+  return { value: exactOf(row.value, unit5), unit: unit5, ...label ? { label } : {} };
 });
 var writeOf = (point, mixed) => writeNumber(point.value, point.unit, mixed);
 function pointOrder(points) {
@@ -15983,8 +16111,8 @@ var labelOf3 = pointNameOf;
 var partsOf = (row) => Math.max(1, Math.min(MAX_PARTS, Math.round(Number(row.parts) || 1)));
 var valuesOf3 = (args) => valueRows(args).map((row) => {
   const unit5 = unitOf3(row.unit);
-  const label2 = labelOf3(row.label);
-  return { value: exactOf(row.value, unit5), unit: unit5, ...label2 ? { label: label2 } : {} };
+  const label = labelOf3(row.label);
+  return { value: exactOf(row.value, unit5), unit: unit5, ...label ? { label } : {} };
 });
 var written = (each) => writeNumber(each.value, each.unit, false);
 function onLine2(value2, parts) {
@@ -16075,8 +16203,8 @@ function deriveNames(args, frameJson) {
     const names = namesOf(each, args).map((name, place5) => place5 === 0 || reveal ? name.card : "?");
     const first = lines.length ? onLine2(each.value, lines[0]) : void 0;
     const shown = first && first !== names[0] && !names.includes(first) ? [...names, reveal ? first : "?"] : names;
-    const label2 = each.label ? [each.label] : [];
-    return [...label2, ...shown].map((text8, place5) => ({ as: place5 === 0 ? `v${index + 1}` : `v${index + 1}_${place5}`, value: cardValue(each.value), label: text8 }));
+    const label = each.label ? [each.label] : [];
+    return [...label, ...shown].map((text8, place5) => ({ as: place5 === 0 ? `v${index + 1}` : `v${index + 1}_${place5}`, value: cardValue(each.value), label: text8 }));
   });
   const line = {
     ...typeof args.title === "string" ? { title: args.title } : {},
@@ -16712,7 +16840,7 @@ var isNice = (value2) => {
 };
 var MULTIPLES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5];
 var coarser = (step, span3, count3) => tidy5(step * (MULTIPLES.find((k) => span3 / (step * k) <= count3 + 1e-9) ?? MULTIPLES[MULTIPLES.length - 1]));
-var finestMark = (label2, span3) => [label2 / 10, label2 / 5, label2 / 2, label2].map(tidy5).filter((each) => each > 0 && isNice(each)).find((each) => span3 / each <= PROGRAM_MARKS + 1e-9) ?? label2;
+var finestMark = (label, span3) => [label / 10, label / 5, label / 2, label].map(tidy5).filter((each) => each > 0 && isNice(each)).find((each) => span3 / each <= PROGRAM_MARKS + 1e-9) ?? label;
 var FINEST = 1e-3;
 var SCALE_MOST_MARKS = 50;
 var PROGRAM_MARKS = 20;
@@ -16785,18 +16913,18 @@ function planScaleRange(input) {
     const { a, b } = ends(step);
     return { label: step, mark: interval ?? step, a, b };
   })();
-  let label2 = best.label, mark = best.mark;
+  let label = best.label, mark = best.mark;
   lo = best.a;
   hi = best.b;
   const span3 = hi - lo;
   let given;
   if (interval !== void 0 && span3 / mark > SCALE_MOST_MARKS + 1e-9) {
     mark = coarser(interval, span3, SCALE_MOST_MARKS);
-    label2 = coarser(mark, span3, LABELS);
+    label = coarser(mark, span3, LABELS);
     notes.push("interval_thinned");
     given = interval;
   }
-  return { from: tidy5(lo), to: tidy5(hi), mark: tidy5(mark), label: tidy5(label2), ...given !== void 0 ? { given } : {}, notes };
+  return { from: tidy5(lo), to: tidy5(hi), mark: tidy5(mark), label: tidy5(label), ...given !== void 0 ? { given } : {}, notes };
 }
 function scaleMarks(range2) {
   const marks2 = [];
@@ -16878,11 +17006,11 @@ function limits22(args, frame, address) {
 function secondScaleMarks(range2, unit5, other) {
   const lo = convertMeasure(range2.from, unit5, other), hi = convertMeasure(range2.to, unit5, other);
   const span3 = hi - lo;
-  const label2 = niceAtLeast2(span3 / 8);
-  const mark = finestMark(label2, span3);
+  const label = niceAtLeast2(span3 / 8);
+  const mark = finestMark(label, span3);
   const marks2 = [];
   for (let value2 = tidy5(Math.ceil(lo / mark - 1e-9) * mark); value2 <= hi + 1e-9; value2 = tidy5(value2 + mark)) {
-    marks2.push({ at: convertMeasure(value2, other, unit5), value: value2, numbered: Math.abs(value2 / label2 - Math.round(value2 / label2)) < 1e-6 });
+    marks2.push({ at: convertMeasure(value2, other, unit5), value: value2, numbered: Math.abs(value2 / label - Math.round(value2 / label)) < 1e-6 });
   }
   return marks2;
 }
@@ -17554,7 +17682,7 @@ function changeFacts(price, paid, currency) {
     ] : []
   ];
 }
-function tap2(args, _frame, piece) {
+function tap4(args, _frame, piece) {
   if (questionOf3(args) === "exchange")
     return piece.kind === "trade" ? { path: "reveal", value: args.reveal === false } : void 0;
   if (questionOf3(args) === "change")
@@ -17586,7 +17714,7 @@ var COINS_COMPONENT = {
   limits: limits24,
   derive: (args, frame) => deriveCoins(args, frame),
   facts: facts23,
-  tap: tap2
+  tap: tap4
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/ruler-component.js
@@ -19586,13 +19714,13 @@ var namedThing = (args, pan) => {
 var letterOf = (args) => BALANCE_LETTERS.includes(String(args.letter)) ? args.letter : questionOf9(args) === "missing" ? "\u25A1" : "x";
 var unitTextOf = (args) => typeof args.unit === "string" && args.unit.trim() ? args.unit.trim() : void 0;
 function blockOf(row) {
-  const label2 = typeof row.label === "string" && row.label.trim() ? row.label.trim() : void 0;
+  const label = typeof row.label === "string" && row.label.trim() ? row.label.trim() : void 0;
   if (typeof row.value !== "number" || !Number.isFinite(row.value))
-    return label2 ? { label: label2 } : {};
+    return label ? { label } : {};
   const unit5 = typeof row.written_unit === "string" && NUMBER_LINE_UNITS.includes(row.written_unit) ? unitOf3(row.written_unit) : void 0;
   const value2 = (unit5 && onUnit(row.value, unit5)) ?? recoverExact(row.value);
   const text8 = writeNumber(value2, unit5 ?? unitOf3("0.001"), true);
-  return { value: value2, text: text8, ...label2 ? { label: label2 } : {} };
+  return { value: value2, text: text8, ...label ? { label } : {} };
 }
 function panArgs(args, pan) {
   if (args.question === "compare_named") {
@@ -20155,7 +20283,7 @@ function lessonReach(args) {
   }
   return out;
 }
-function tap3(args, _frame, piece) {
+function tap5(args, _frame, piece) {
   const taps = balanceTaps(args);
   if (!taps)
     return void 0;
@@ -20332,7 +20460,7 @@ var BALANCE_COMPONENT = {
   derive: (args, frame) => deriveBalance(args, frame),
   written: { read: read7, text: writtenText2 },
   facts: facts29,
-  tap: tap3,
+  tap: tap5,
   valueText: valueText9
 };
 
@@ -20684,7 +20812,7 @@ function limits31(args, _frame, address) {
   }
   return void 0;
 }
-function tap4(args, _frame, piece) {
+function tap6(args, _frame, piece) {
   if (piece.kind !== "take")
     return void 0;
   const row = chanceRows(args)[piece.place];
@@ -20862,7 +20990,7 @@ var CHANCE_COMPONENT = {
   limits: limits31,
   derive: (args, frame) => deriveChance(args, frame),
   facts: facts30,
-  tap: tap4,
+  tap: tap6,
   valueText: valueText10
 };
 
@@ -21446,8 +21574,8 @@ var CHIP_SHARE = 11.2;
 var PAD2 = 7;
 var chipHeight = (size) => Math.round(size * 1.75);
 var iconSize = (size) => chipHeight(size) - 6;
-function splitLabel(label2) {
-  const text8 = label2.trim();
+function splitLabel(label) {
+  const text8 = label.trim();
   let best = -1;
   for (let at3 = 1; at3 < text8.length - 1; at3 += 1)
     if (text8[at3] === " " && (best < 0 || Math.abs(at3 - text8.length / 2) < Math.abs(best - text8.length / 2)))
@@ -21456,18 +21584,18 @@ function splitLabel(label2) {
 }
 var wrappable = (item) => splitLabel(item.label) !== void 0;
 function chipOf(item, size, wrap3 = false) {
-  const icon = item.shape ? iconSize(size) + 4 : 0;
+  const icon2 = item.shape ? iconSize(size) + 4 : 0;
   const most = Math.round(CHIP_SHARE * size);
-  const room2 = most - 2 * PAD2 - icon;
+  const room2 = most - 2 * PAD2 - icon2;
   const lines = wrap3 ? splitLabel(item.label) : void 0;
   if (lines) {
     const fitted = lines.map((line) => fitText2(line, room2, size, Math.min(FLOOR, size)));
     const text9 = { size: Math.min(fitted[0].size, fitted[1].size), squeeze: fitted.some((each) => each.squeeze) };
     const widest = Math.max(...lines.map((line) => vennTextWidth(line, text9.size)));
-    return { width: Math.min(most, Math.ceil(2 * PAD2 + icon + Math.min(room2, widest))), height: Math.round(size * 2.9), ...text9, lines };
+    return { width: Math.min(most, Math.ceil(2 * PAD2 + icon2 + Math.min(room2, widest))), height: Math.round(size * 2.9), ...text9, lines };
   }
   const text8 = fitText2(item.label, room2, size, Math.min(FLOOR, size));
-  const width = Math.min(most, Math.ceil(2 * PAD2 + icon + Math.min(room2, vennTextWidth(item.label, text8.size))));
+  const width = Math.min(most, Math.ceil(2 * PAD2 + icon2 + Math.min(room2, vennTextWidth(item.label, text8.size))));
   return { width, height: chipHeight(size), ...text8 };
 }
 var T3 = Math.sqrt(3);
@@ -21739,10 +21867,10 @@ function planCarroll(picture) {
   }
   const heads = [];
   const head = (set2, inside, box) => {
-    const label2 = picture.sets[set2]?.label ?? "";
+    const label = picture.sets[set2]?.label ?? "";
     const room2 = box.width - 12;
-    const fitted = fitText2(inside ? label2 : `${label2}    `, room2, LABEL_SIZE, FLOOR);
-    heads.push({ set: set2, inside, box, text: { x: box.x + box.width / 2, y: box.y + box.height / 2, size: fitted.size, width: Math.min(room2, vennTextWidth(inside ? label2 : `${label2}    `, fitted.size)), squeeze: fitted.squeeze } });
+    const fitted = fitText2(inside ? label : `${label}    `, room2, LABEL_SIZE, FLOOR);
+    heads.push({ set: set2, inside, box, text: { x: box.x + box.width / 2, y: box.y + box.height / 2, size: fitted.size, width: Math.min(room2, vennTextWidth(inside ? label : `${label}    `, fitted.size)), squeeze: fitted.squeeze } });
   };
   head(0, true, { x: left, y: universe.y, width: column, height: HEAD });
   head(0, false, { x: left + column, y: universe.y, width: column, height: HEAD });
@@ -21770,12 +21898,12 @@ function afterBody(picture, bottom, counts, side) {
     y += LIST_ROW;
     const most = Math.round(CHIP_SHARE * LIST_SIZE) - 2 * PAD2;
     const members = picture.items.flatMap((item, index) => item.region === region ? [index] : []);
-    const icon = (index) => picture.items[index].shape ? LIST_ICON + 4 : 0;
+    const icon2 = (index) => picture.items[index].shape ? LIST_ICON + 4 : 0;
     const text8 = (index) => Math.min(most, vennTextWidth(picture.items[index].label, LIST_SIZE));
-    const placed2 = flow(members.map((index) => ({ width: icon(index) + text8(index), height: LIST_ROW })), { x: left, y, width, height: 0 }, LIST_GAP, 0);
+    const placed2 = flow(members.map((index) => ({ width: icon2(index) + text8(index), height: LIST_ROW })), { x: left, y, width, height: 0 }, LIST_GAP, 0);
     const entries = members.map((item, at3) => {
       const box = placed2.boxes[at3];
-      const shift = icon(item);
+      const shift = icon2(item);
       return {
         item,
         x: box.x + shift + text8(item) / 2,
@@ -23506,7 +23634,9 @@ var MATH_PLUGIN_MANIFEST = {
   // 0.26.0: probability and sets, the components `math/chance@1`, `math/sample_space@1`, `math/venn@1` and
   // `math/two_way@1` (decision 0043); their lessons require player 0.26.0. 0.27.0: a product's stated factors on
   // `math/area_model@1`, `first_whole` and `second_whole` (decision 0045 §2); a lesson that writes them requires it.
-  version: "0.27.0",
+  // 0.28.0: the hundred grid and the fraction strips as teaching instruments (decision 0049), with `hundred_grid`'s
+  // `area` and `reveal` and `fraction_strips`' `aligned`; a lesson that writes one requires it, any other does not.
+  version: "0.28.0",
   // Every subject plugin depends on the shared tools (decision 0012).
   depends: { shared: "0.4.0" },
   ollCore: ">=0.10.0"
@@ -24039,8 +24169,8 @@ var BASE_TEN_TRADE_CARD = Object.freeze({
   places: BASE_TEN_TRADE_PLACES,
   validateContent: (raw, path2, fail4) => validateBaseTenTradeContent(raw, path2, fail4),
   state: baseTenMat,
-  apply: (mat, tap5) => {
-    const result = applyBaseTenTap(mat, tap5);
+  apply: (mat, tap7) => {
+    const result = applyBaseTenTap(mat, tap7);
     return result.ok ? { ok: true, state: result.mat } : result;
   },
   refusalText: (reason, place5, language) => baseTenRefusalText(reason, place5, language),
@@ -24237,7 +24367,7 @@ var PLACE_VALUE_CHART_CARD = Object.freeze({
   cardFields: ["target"],
   validateContent: (raw, path2, fail4) => validatePlaceValueChartContent(raw, path2, fail4),
   state: placeValueChartState,
-  apply: (state, tap5) => applyPlaceValueTap(state, { tap: tap5.kind, place: placeValueTapPlace(tap5.place) }),
+  apply: (state, tap7) => applyPlaceValueTap(state, { tap: tap7.kind, place: placeValueTapPlace(tap7.place) }),
   refusalText: (reason, _place, language) => placeValueRefusalText(reason, language === "zh-CN" ? "zh-CN" : "en-US"),
   language: placeValueLanguage,
   changes: (before2, after) => placeValueChanges(before2, after).map(({ place: place5, field, before: from, after: to }) => ({ place: placeValueTapIndex(place5), field, before: from, after: to })),
@@ -24337,15 +24467,15 @@ var PLACE_VALUE_TRADE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path2, fail4) => validatePlaceValueTradeContent(raw, path2, fail4),
   state: placeValueTradeState,
-  apply: (state, tap5) => {
-    const result = applyPlaceValueTradeTap(state, { tap: tap5.kind, place: placeValueTapPlace(tap5.place) });
+  apply: (state, tap7) => {
+    const result = applyPlaceValueTradeTap(state, { tap: tap7.kind, place: placeValueTapPlace(tap7.place) });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap5 = TRADE_TAP_OF_REASON[reason];
-    if (state && tap5) {
-      const text8 = placeValueTradeRefusalText(state, { tap: tap5, place: placeValueTapPlace(place5) }, lang);
+    const tap7 = TRADE_TAP_OF_REASON[reason];
+    if (state && tap7) {
+      const text8 = placeValueTradeRefusalText(state, { tap: tap7, place: placeValueTapPlace(place5) }, lang);
       if (text8)
         return text8;
     }
@@ -24453,8 +24583,8 @@ var MAKE_TEN_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path2, fail4, options) => validateMakeTenContent(raw, path2, fail4, options?.start ? { start: true } : {}),
   state: makeTenState,
-  apply: (state, tap5) => {
-    const result = applyMakeTenTap(state, { tap: tap5.kind, place: tap5.place });
+  apply: (state, tap7) => {
+    const result = applyMakeTenTap(state, { tap: tap7.kind, place: tap7.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, _place, language, state) {
@@ -24571,15 +24701,15 @@ var PLACE_VALUE_TIMES_TEN_CARD = Object.freeze({
       fail4(`${path2}/${rows.moved_once ? "moved_once" : "moved_twice"}`, "A card opens fresh: no row moved (moved_once and moved_twice are 0)");
   },
   state: placeValueTimesTenState,
-  apply: (state, tap5) => {
-    const result = applyPlaceValueTimesTenTap(state, { tap: tap5.kind, row: tap5.place });
+  apply: (state, tap7) => {
+    const result = applyPlaceValueTimesTenTap(state, { tap: tap7.kind, row: tap7.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
     const lang = language === "zh-CN" ? "zh-CN" : "en-US";
-    const tap5 = TIMES_TEN_TAP_OF_REASON[reason];
-    if (state && tap5) {
-      const text8 = placeValueTimesTenRefusalText(state, { tap: tap5, row: place5 }, lang);
+    const tap7 = TIMES_TEN_TAP_OF_REASON[reason];
+    if (state && tap7) {
+      const text8 = placeValueTimesTenRefusalText(state, { tap: tap7, row: place5 }, lang);
       if (text8)
         return text8;
     }
@@ -24716,8 +24846,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
   fieldsAtOnce: true,
   validateContent: (raw, path2, fail4, options) => validatePlaceValueCompareContent(raw, path2, fail4, options?.start ? { start: true } : {}),
   state: placeValueCompareState,
-  apply: (state, tap5) => {
-    const result = applyPlaceValueCompareTap(state, { tap: tap5.kind, place: tap5.place });
+  apply: (state, tap7) => {
+    const result = applyPlaceValueCompareTap(state, { tap: tap7.kind, place: tap7.place });
     return result.ok ? { ok: true, state: result.state } : { ok: false, reason: result.reason };
   },
   refusalText(reason, place5, language, state) {
@@ -24727,8 +24857,8 @@ var PLACE_VALUE_COMPARE_CARD = Object.freeze({
       return words2.refusal.demonstrating;
     if (!state)
       return reason === "not_decided" ? words2.lock : words2.other;
-    const tap5 = place5 >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
-    return placeValueCompareRefusalText(state, { tap: tap5, place: place5 }, lang) || words2.other;
+    const tap7 = place5 >= 10 ? "sign" : reason === "not_same" ? "same" : reason === "no_judgement" ? "column" : "different";
+    return placeValueCompareRefusalText(state, { tap: tap7, place: place5 }, lang) || words2.other;
   },
   language: placeValueCompareLanguage,
   // The learner's fields are card-level: a change is named by the field, at the card's first place.
@@ -25841,8 +25971,8 @@ function validateValueBindings(action, path2, variables) {
     }
     if (binding.label !== void 0) {
       requireObject(binding.label, `${bindingPath}/label`);
-      const label2 = binding.label;
-      if (Object.keys(label2).some((key) => !["prefix", "suffix", "precision"].includes(key)) || !Number.isInteger(label2.precision) || Number(label2.precision) < 0 || Number(label2.precision) > 6 || [label2.prefix, label2.suffix].some((value2) => value2 !== void 0 && (typeof value2 !== "string" || value2.length > 64))) {
+      const label = binding.label;
+      if (Object.keys(label).some((key) => !["prefix", "suffix", "precision"].includes(key)) || !Number.isInteger(label.precision) || Number(label.precision) < 0 || Number(label.precision) > 6 || [label.prefix, label.suffix].some((value2) => value2 !== void 0 && (typeof value2 !== "string" || value2.length > 64))) {
         fail("OLL_INVALID_BINDING", `${bindingPath}/label`, "Label requires precision 0..6 and optional prefix/suffix up to 64 characters");
       }
       if (labeled.has(alias))
@@ -28528,9 +28658,9 @@ function isIdentifierChar(code, astral) {
   }
   return isInAstralSet(code, astralIdentifierStartCodes) || isInAstralSet(code, astralIdentifierCodes);
 }
-var TokenType = function TokenType2(label2, conf) {
+var TokenType = function TokenType2(label, conf) {
   if (conf === void 0) conf = {};
-  this.label = label2;
+  this.label = label;
   this.keyword = conf.keyword;
   this.beforeExpr = !!conf.beforeExpr;
   this.startsExpr = !!conf.startsExpr;
@@ -29710,8 +29840,8 @@ pp$8.parseEmptyStatement = function(node) {
 };
 pp$8.parseLabeledStatement = function(node, maybeName, expr, context) {
   for (var i$1 = 0, list5 = this.labels; i$1 < list5.length; i$1 += 1) {
-    var label2 = list5[i$1];
-    if (label2.name === maybeName) {
+    var label = list5[i$1];
+    if (label.name === maybeName) {
       this.raise(expr.start, "Label '" + maybeName + "' is already declared");
     }
   }
@@ -43090,8 +43220,8 @@ function widgetGradesAnswers(html) {
     hidden ||= node.attrs.some(({ name }) => name === "hidden");
     const text9 = node.childNodes.map((child) => read8(child, hidden)).join("");
     if (hidden) return "";
-    const button = node.tagName === "input" && node.attrs.some(({ name, value: value2 }) => name === "type" && value2 === "button");
-    const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || button && name === "value");
+    const button2 = node.tagName === "input" && node.attrs.some(({ name, value: value2 }) => name === "type" && value2 === "button");
+    const labels = node.attrs.filter(({ name }) => ["aria-label", "placeholder", "title"].includes(name) || button2 && name === "value");
     grading ||= labels.some(({ value: value2 }) => gradingPrompt.test(value2));
     return inlineText.has(node.tagName) ? text9 : ` ${text9} `;
   }
@@ -48388,14 +48518,14 @@ function buildCirclePolygons(input) {
   const driven8 = typeof input.sides === "number" ? void 0 : input.sides;
   const sides = typeof input.sides === "number" ? input.sides : input.sides.initial;
   const extent = input.circumscribed ? radius / Math.cos(Math.PI / (driven8?.min ?? sides)) * 1.18 : radius * 1.3;
-  const polygon = (as, label2) => ({
+  const polygon = (as, label) => ({
     as,
     center: "center",
     radius,
     sides,
     relation: as,
     ...input.circumscribed ? { tone: as === "inscribed" ? "primary" : "accent" } : {},
-    label: label2,
+    label,
     show_measurements: true
   });
   const content = {
@@ -49833,8 +49963,8 @@ function processDiagramContent(input) {
   const { steps: steps2 } = input;
   const elements = steps2.map((step, index) => ({ as: processStepId(index + 1), label: step.label }));
   const edges = steps2.slice(1).map((step, index) => {
-    const label2 = step.link ?? input.link_label;
-    return { as: processEdgeId(index + 1), from: processStepId(index + 1), to: processStepId(index + 2), ...label2 !== void 0 ? { label: label2 } : {} };
+    const label = step.link ?? input.link_label;
+    return { as: processEdgeId(index + 1), from: processStepId(index + 1), to: processStepId(index + 2), ...label !== void 0 ? { label } : {} };
   });
   if (input.shape === "cycle" && steps2.length > 2) {
     edges.push({ as: PROCESS_CYCLE_EDGE_ID, from: processStepId(steps2.length), to: processStepId(1) });
@@ -50041,6 +50171,7 @@ var ROUTE_B_NAMES = {
   "math/two_way@1": "two_way"
 };
 var TILE_STEPS = Object.fromEntries(Object.entries(ALGEBRA_TILES_STEPS).map(([question, steps2]) => [question, steps2.map((name, index) => `${index} ${name}`).join("\u3001")]));
+var AREA_GRID_PRACTICE = 'area \u4E3A square_decimeter \u6216 square_meter \u65F6\uFF0C\u6BCF\u4E2A shaded \u7EC3\u4E60\u76EE\u6807\u90FD\u8981\u5199 unit: "hundredths"\uFF0Cnumber \u5199\u5C0F\u683C\u6570\u3002';
 var GUIDES = {
   "shared/bar_chart@1": "\u6761\u5F62\u56FE\uFF1A\u8BFE\u7ED9\u51FA\u5404\u7C7B\u522B\u548C\u5B83\u4EEC\u7684\u503C\uFF0C\u6BCF\u7C7B\u4E00\u6839\u6761\uFF1B\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u6839\u518D\u753B\u51FA\u5176\u4F59\uFF0C\u53EF\u4EE5\u663E\u793A\u6BCF\u6839\u6761\u7684\u6570\u3001\u5E73\u5747\u6570\u548C\u4E2D\u4F4D\u6570\uFF0C\u4EE5\u53CA\u5404\u7C7B\u7684\u503C\u5217\u6210\u7684\u8868\u683C\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u4E00\u6839\u6761\u7684\u503C\u3001\u753B\u51FA\u7684\u6761\u6570\uFF0C\u6216\u663E\u793A\u54EA\u4E9B\u6807\u8BB0\u548C\u8868\u683C\u3002",
   "math/number_line_solution@1": "\u6570\u8F74\u4E0A\u7684\u4E0D\u7B49\u5F0F\u89E3\u96C6\uFF1Arelation \u662F\u89E3\u96C6\u7684\u5F62\u5F0F\uFF0Ca\u3001b \u662F\u5B83\u8FB9\u754C\u4E0A\u7684\u6570\uFF1B\u53EA\u6709\u4E00\u4E2A\u8FB9\u754C\u7684\u5F62\u5F0F\u53EA\u7528 a\u3002\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5F62\u5F0F\u548C\u8FB9\u754C\u3002",
@@ -50056,8 +50187,8 @@ var GUIDES = {
   "math/unit_bars@1": "\u7B49\u4EFD\u7EBF\u6BB5\u56FE\uFF1A\u7A0B\u5E8F\u4ECE\u9898\u76EE\u7ED9\u51FA\u7684\u4E00\u4E2A\u6570\u548C\u4EFD\u6570\u7B97\u51FA\u5176\u4ED6\u7684\u6570\uFF0C\u5982 40 \u7684 3/5 \u662F 24\u300180 \u7684 35% \u662F 28\uFF0C\u5B83\u4E0D\u7B97\u4E00\u4E2A\u90E8\u5206\u662F\u6574\u4F53\u7684\u51E0\u5206\u4E4B\u51E0\uFF1B\u4E00\u5230\u4E09\u6761\u7EBF\u6BB5\u4ECE\u5DE6\u8FB9\u5BF9\u9F50\uFF0C\u6BCF\u6761\u7531\u4E00\u6837\u5BBD\u7684\u683C\u5B50\u7EC4\u6210\uFF08bars \u7684\u5404\u884C\uFF1Aunits \u662F\u8FD9\u6761\u7684\u4EFD\u6570\uFF0Clabel \u5199\u5728\u5B83\u7684\u5DE6\u8FB9\uFF09\uFF1Bvalue \u662F\u9898\u76EE\u7ED9\u51FA\u7684\u6570\uFF0Cgiven \u5199\u7684\u662F\u5B83\u662F\u54EA\u4E00\u4E2A\uFF1Atotal \u662F\u6240\u6709\u6761\u7684\u603B\u6570\uFF0Cbar \u662F\u7B2C known_bar \u6761\uFF08\u4ECE\u4E0A\u5F80\u4E0B\u6570\uFF09\uFF0Cdifference \u662F\u7B2C\u4E00\u3001\u4E8C\u6761\u7684\u5DEE\uFF08\u81F3\u5C11\u4E24\u6761\uFF0C\u4E14\u8FD9\u4E24\u6761\u7684\u4EFD\u6570\u4E0D\u540C\uFF09\uFF0Cunit \u662F\u4E00\u4EFD\uFF1Bknown_bar \u53EA\u5C5E\u4E8E bar\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u4E00\u4EFD\u3001\u6BCF\u4E00\u6761\u548C\u603B\u6570\uFF0C\u5DF2\u77E5\u7684\u6570\u603B\u662F\u5199\u7740\uFF0C\u5176\u4ED6\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Breveal \u6253\u5F00\u540E\u6BCF\u4E00\u4EFD\u5199\u51FA\u5B83\u7684\u6570\uFF08unit_labels \u662F percents \u65F6\u5199\u5B83\u5360\u7B2C\u4E00\u6761\u7684\u767E\u5206\u6570\uFF0C\u7B2C\u4E00\u6761\u662F 100%\uFF09\uFF1Bshaded \u6D82\u7B2C\u4E00\u6761\u4ECE\u5DE6\u6570\u7684\u51E0\u4EFD\uFF0Cshaded \u5927\u4E8E 0 \u65F6\u56FE\u4E0B\u5199\u51FA 3/5 \xD7 40 = 24\uFF08percents \u65F6\u5199 60% \xD7 40 = 24\uFF09\uFF0C\u5176\u4E2D\u7B97\u51FA\u7684\u6570\u5728 reveal \u6253\u5F00\u524D\u5199\u6210\u300C?\u300D\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u4EFD\u6570\u3001\u9898\u76EE\u7ED9\u51FA\u7684\u6570\u3001\u6D82\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\u3002",
   "math/ratio_table@1": "\u6BD4\u4F8B\u8868\uFF1Aquantities \u662F\u57FA\u672C\u6BD4\uFF0C\u4E24\u4E2A\u6216\u4E09\u4E2A\u91CF\uFF08base \u662F\u8FD9\u4E2A\u91CF\u7684\u6570\uFF0C\u4E0D\u80FD\u662F 0\uFF1Blabel \u662F\u5B83\u7684\u540D\u5B57\uFF09\uFF0C\u753B\u6210\u7B2C\u4E00\u5217\uFF1Brows \u7684\u6BCF\u4E00\u884C\u662F\u4E00\u5217\uFF1Avalue \u5199\u9898\u76EE\u7ED9\u51FA\u7684\u90A3\u4E2A\u6570\uFF0Cof \u5199\u5B83\u662F quantities \u7684\u7B2C\u51E0\u4E2A\u91CF\uFF081\u30012 \u6216 3\uFF0C\u5FC5\u987B\u5199\uFF09\u2014\u2014\u6BD4\u5982\u6BCF 100 \u5343\u7C73\u7528 6 \u5347\u6CB9\u3001\u95EE 250 \u5343\u7C73\u7528\u591A\u5C11\u6CB9\uFF0Cquantities \u5199 6 \u5347\u548C 100 \u5343\u7C73\uFF0C\u8FD9\u4E00\u5217\u5199 value 250\u3001of 2\uFF1B\u7A0B\u5E8F\u6309\u57FA\u672C\u6BD4\u7B97\u51FA\u8FD9\u4E00\u5217\u7684\u5176\u4ED6\u91CF\uFF0C\u7B97\u51FA\u7684\u683C\u5B50\u5728 reveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u6570\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF1Blayout \u662F table \u65F6\u753B\u6210\u8868\uFF0C\u6BCF\u4E2A\u91CF\u4E00\u884C\uFF0C\u6BCF\u4E2A\u6BD4\u4E00\u5217\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF1Blayout \u662F double_number_line \u65F6\u753B\u6210\u53CC\u6570\u8F74\uFF0C\u4E24\u6761\u4ECE 0 \u5F00\u59CB\u7684\u5E73\u884C\u6570\u8F74\uFF0C\u6BCF\u4E2A\u6BD4\u6309\u5B83\u7684\u503C\u653E\u5728\u4E24\u6761\u8F74\u4E0A\u540C\u4E00\u4E2A\u4F4D\u7F6E\uFF1B\u53CC\u6570\u8F74\u53EA\u80FD\u6709\u4E24\u4E2A\u91CF\uFF0C\u4E09\u4E2A\u91CF\u7528\u8868\uFF1Bshown \u662F\u57FA\u672C\u6BD4\u540E\u9762\u753B\u51FA\u7684\u5217\u6570\uFF08\u4E0D\u5199\u5C31\u5168\u90E8\u753B\u51FA\uFF09\uFF0C\u53EF\u4EE5\u5148\u753B\u51FA\u524D\u51E0\u5217\u518D\u753B\u51FA\u5176\u4F59\uFF1Bshow_factors \u65F6\u76F8\u90BB\u4E24\u5217\u4E4B\u95F4\u5199\u51FA\u500D\u6570\uFF08\u5982 \xD72\u3001\xF72\u3001\xD71.5\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u5217\u7684\u6BD4\uFF08\u5982 3 : 5 = 6 : 10\uFF09\u548C\u7B2C\u4E00\u4E2A\u91CF\u4E3A 1 \u65F6\u7B2C\u4E8C\u4E2A\u91CF\u662F\u591A\u5C11\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u57FA\u672C\u6BD4\u7684\u6570\u3001\u6BCF\u4E00\u5217\u7684\u6570\u3001\u753B\u51FA\u7684\u5217\u6570\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u683C\u5B50\u548C\u500D\u6570\u3002",
   "math/fraction_parts@1": "\u5206\u6570\u7684\u90E8\u5206\uFF1A\u4E00\u4E2A\u5206\u6570\u753B\u5728\u4E00\u5230\u516D\u4E2A\u4E00\u6837\u5927\u7684\u6574\u4F53\u4E0A\uFF08shape\uFF1Abar \u662F\u957F\u6761\uFF0Ccircle \u662F\u5706\uFF0Crectangle \u662F\u5206\u6210\u51E0\u884C\u51E0\u5217\u7684\u957F\u65B9\u5F62\uFF09\uFF0C\u6BCF\u4E2A\u6574\u4F53\u662F\u8FDE\u7EED\u7684\u4E00\u4E2A\u4E1C\u897F\uFF0C\u4E0D\u662F\u4E00\u7EC4\u5206\u5F00\u7684\u7269\u4F53\uFF1B\u6BCF\u4E2A\u6574\u4F53\u5E73\u5747\u5206\u6210 denominator \u4EFD\uFF08denominator \u6700\u5927 12\uFF09\uFF0C\u4ECE\u7B2C\u4E00\u4E2A\u6574\u4F53\u8D77\u6D82 numerator \u4EFD\uFF1Bnumerator \u6BD4 denominator \u5927\u65F6\u7A0B\u5E8F\u753B\u51FA\u51E0\u4E2A\u6574\u4F53\uFF08\u6700\u591A 6 \u4E2A\uFF1Anumerator \u6700\u591A\u662F denominator \u7684 6 \u500D\uFF09\uFF1Blabel \u662F\u4E00\u4E2A\u6574\u4F53\u662F\u4EC0\u4E48\uFF08\u5982\u6BD4\u8428\uFF09\uFF0C\u5199\u5728\u56FE\u7684\u4E0A\u9762\uFF1Bsplit \u628A\u6BCF\u4E00\u4EFD\u518D\u5E73\u5747\u5206\u6210\u51E0\u4EFD\uFF0C\u6D82\u7684\u9762\u79EF\u4E0D\u53D8\uFF0C\u5982 3/4 \u6BCF\u4EFD\u518D\u5206\u6210 2 \u4EFD\u662F 6/8\uFF0C\u4E00\u4E2A\u6574\u4F53\u6700\u591A 24 \u4EFD\uFF1Bas_mixed \u65F6\u5199\u6210\u5E26\u5206\u6570\uFF087/4 \u5199\u6210 1 3/4\uFF0C8/4 \u5199\u6210 2\uFF09\uFF1B\u56FE\u4E0B\u7AD6\u7740\u5199\u51FA\u5206\u6570\uFF0C\u518D\u5206\u65F6\u5199 3/4 = 6/8\uFF0Creveal \u5173\u4E0A\u65F6\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5206\u6570\u3001\u5E26\u5206\u6570\u548C\u518D\u5206\u540E\u7684\u5206\u6570\uFF1B\u4E00\u4E2A\u96C6\u5408\u7684\u51E0\u5206\u4E4B\u51E0\uFF0812 \u4E2A\u82F9\u679C\u7684 2/3\uFF09\u7528 share\uFF0C\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u51E0\u5206\u4E4B\u51E0\uFF0864 \u5143\u7684 3/8\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u5206\u5B50\u3001\u5206\u6BCD\u3001\u6BCF\u4EFD\u518D\u5206\u6210\u51E0\u4EFD\uFF0C\u6216\u662F\u5426\u5199\u6210\u5E26\u5206\u6570\u3001\u5199\u51FA\u5206\u6570\u3002",
-  "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u8FD9\u4E9B\u5206\u6570\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
-  "math/hundred_grid@1": "\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u6216\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002",
+  "math/fraction_strips@1": "\u5206\u6570\u6761\uFF1A\u4E24\u5230\u56DB\u4E2A\u5206\u6570\uFF08strips \u7684\u5404\u884C\uFF1Anumerator\u3001denominator\uFF0Clabel \u5199\u5728\u6761\u7684\u5DE6\u8FB9\uFF0C\u5199\u8FD9\u6761\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u5B89\u5A1C\u7684\u5F69\u5E26\uFF1B\u6761\u7684\u5206\u6570\u7531\u7A0B\u5E8F\u5199\u5728\u53F3\u8FB9\uFF0C\u53EA\u662F\u4E00\u4E2A\u5206\u6570\u7684 label \u4E0D\u753B\uFF09\uFF0C\u6BCF\u4E2A\u753B\u5728\u4E00\u6761\u4E00\u6837\u957F\u7684\u6761\u4E0A\uFF08\u90FD\u662F\u540C\u4E00\u4E2A\u6574\u4F53\uFF09\uFF0C\u4ECE\u4E0A\u5F80\u4E0B\uFF0C\u7167\u8BFE\u7684\u987A\u5E8F\uFF0C\u4ECE\u5DE6\u6D82 numerator \u4EFD\uFF1B\u6BCF\u6761\u6700\u591A\u4E00\u4E2A\u6574\u4F53\uFF08numerator \u4E0D\u5927\u4E8E denominator\uFF09\uFF0C\u5206\u6BCD\u6700\u5927 12\uFF1Bcommon_unit \u65F6\u6BCF\u6761\u6309\u5404\u5206\u6BCD\u7684\u6700\u5C0F\u516C\u500D\u6570\u518D\u5206\uFF0C\u6761\u53F3\u8FB9\u5199\u51FA 2/3 = 4/6\uFF0C\u6700\u5C0F\u516C\u500D\u6570\u4E0D\u80FD\u5927\u4E8E 24\uFF1B\u6761\u4E0B\u9762\u5199\u51FA\u6BD4\u8F83\uFF1A\u4E24\u6761\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\uFF08\u5982 1/2 > 1/4\uFF09\uFF0C\u4E09\u3001\u56DB\u6761\u65F6\u4ECE\u5C0F\u5230\u5927\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF08\u5982 1/5 < 1/3 < 1/2\u30012/3 = 4/6\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u7167\u8BFE\u7684\u987A\u5E8F\u5199\uFF0C\u4E2D\u95F4\u662F\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u5927\u5C0F\u987A\u5E8F\u3001\u54EA\u4E9B\u76F8\u7B49\u548C\u516C\u5206\u6BCD\uFF1Baligned \u65F6\u5404\u6761\u8D34\u5728\u4E00\u8D77\uFF0Creveal \u6253\u5F00\u540E\u5728\u6D82\u8272\u90E8\u5206\u7684\u672B\u7AEF\u753B\u865A\u7EBF\uFF0C\u76F4\u63A5\u6BD4\u957F\u77ED\uFF0C\u5148\u5206\u5F00\u770B\u3001\u518D\u8D34\u5728\u4E00\u8D77\uFF1B\u7B49\u503C\u7684\u6BD4\u7528 ratio_table\uFF0C\u6570\u8F74\u4E0A\u7684\u70B9\u7528\u6570\u8F74\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u6761\u7684\u5206\u5B50\u548C\u5206\u6BCD\uFF0C\u6216\u662F\u5426\u901A\u5206\u3001\u8D34\u5728\u4E00\u8D77\u3001\u5199\u51FA\u6BD4\u8F83\u3002",
+  "math/hundred_grid@1": '\u767E\u683C\u56FE\uFF1A\u4E00\u4E2A\u5206\u6210 100 \u5C0F\u683C\u7684\u65B9\u5757\uFF0Cshaded \u662F\u6D82\u7684\u5C0F\u683C\u6570\uFF080 \u5230 200\uFF0C\u8D85\u8FC7 100 \u753B\u7B2C\u4E8C\u4E2A\u65B9\u5757\uFF09\uFF1Bunit \u662F tenths \u65F6\u65B9\u5757\u5206\u6210 10 \u5217\uFF0Cshaded \u662F\u6D82\u7684\u5217\u6570\uFF080 \u5230 20\uFF09\uFF1B\u4E00\u5217\u4E00\u5217\u4ECE\u5DE6\u4E0A\u5F80\u4E0B\u6D82\uFF1B\u65B9\u5757\u4E0B\u9762\u5199\u51FA\u6253\u5F00\u7684\u51E0\u79CD\u5F62\u5F0F\uFF0C\u7528 = \u8FDE\u8D77\u6765\uFF1Ashow_fraction \u5199\u5206\u6570\u548C\u6700\u7B80\u5206\u6570\uFF08\u5982 35/100 = 7/20\uFF09\uFF0Cshow_decimal \u5199\u5C0F\u6570\uFF080.35\uFF09\uFF0Cshow_percent \u5199\u767E\u5206\u6570\uFF0835%\uFF09\uFF08show_fraction \u548C show_decimal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6700\u7B80\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF1Barea \u53EA\u5728\u8BB2\u9762\u79EF\u5355\u4F4D\u7684\u8BFE\u91CC\u5199\uFF08\u540C\u65F6\u5199 unit: "hundredths"\uFF09\uFF1Asquare_decimeter \u65F6\u6574\u4E2A\u6B63\u65B9\u5F62\u662F 1 \u5E73\u65B9\u5206\u7C73\u3001\u6BCF\u4E2A\u5C0F\u683C\u662F 1 \u5E73\u65B9\u5398\u7C73\uFF0Csquare_meter \u65F6\u662F 1 \u5E73\u65B9\u7C73\u548C 1 \u5E73\u65B9\u5206\u7C73\uFF0C\u8FD9\u65F6\u7A0B\u5E8F\u4E0D\u5199\u5206\u6570\u3001\u5C0F\u6570\u548C\u767E\u5206\u6570\uFF0C\u6539\u5199\u8FB9\u957F\uFF081 \u5206\u7C73 = 10 \u5398\u7C73\uFF09\u3001\u6BCF\u5217 10 \u683C \xD7 \u5217\u6570 = \u683C\u6570\uFF0C\u94FA\u6EE1\u65F6\u5199\u51FA 1 \u5E73\u65B9\u5206\u7C73 = 100 \u5E73\u65B9\u5398\u7C73\uFF0Cshaded \u6BCF\u6B21\u52A0 10 \u5C31\u662F\u591A\u94FA\u4E00\u5217\uFF1Breveal \u5173\u4E0A\u65F6\u7A0B\u5E8F\u7B97\u51FA\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08\u9ED8\u8BA4\u6253\u5F00\uFF09\uFF0C\u8BA9\u5B66\u751F\u5148\u731C\uFF1A\u540C\u4E00\u65F6\u523B\u5148\u5199 reveal \u5173\u4E0A\uFF0C\u518D\u5199\u65B0\u7684 shaded\uFF0C\u4E0B\u4E00\u65F6\u523B\u518D\u6253\u5F00\uFF1B\u4E00\u4E2A\u6709\u6570\u7684\u91CF\u7684\u767E\u5206\u4E4B\u51E0\uFF0880 \u7684 35%\uFF09\u7528 unit_bars\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6D82\u51E0\u683C\uFF0C\u5199\u51FA\u54EA\u51E0\u79CD\u5F62\u5F0F\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B97\u51FA\u7684\u6570\uFF1B\u8BFE\u4E2D\u4E5F\u53EF\u4EE5\u628A unit \u6362\u6210\u53E6\u4E00\u79CD\uFF0C\u7A0B\u5E8F\u628A shaded \u6362\u6210\u65B0\u5355\u4F4D\u91CC\u7684\u540C\u4E00\u4E2A\u91CF\uFF086 \u5217\u53D8\u6210 60 \u5C0F\u683C\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u7684 shaded \u662F\u65B0\u5355\u4F4D\u7684\u6570\uFF1B\u53EA\u6362 unit \u65F6\u91CF\u4E0D\u53D8\uFF0C\u6240\u4EE5\u91CF\u5728\u65B0\u5355\u4F4D\u91CC\u4E0D\u662F\u6574\u6570\u65F6\u4E0D\u80FD\u53EA\u6362 unit\uFF0835 \u5C0F\u683C\u662F 3.5 \u5217\uFF0C\u4E0D\u80FD\u53EA\u6362\u6210\u5341\u5206\u4E4B\u4E00\uFF09\uFF0C\u540C\u4E00\u65F6\u523B\u5199\u51FA\u65B0\u5355\u4F4D\u91CC\u7684 shaded \u5C31\u80FD\u6362\uFF08\u6362\u6210 tenths\u3001shaded \u5199 3\uFF1A3 \u5217\uFF09\uFF1B\u5B66\u751F\u4E0D\u80FD\u6362 unit\uFF1B\u7EC3\u4E60\u7684\u76EE\u6807\u662F shaded \u65F6\uFF0C\u8FD9\u4E2A\u76EE\u6807\u7531 number \u548C unit \u4E00\u8D77\u5199\u51FA\uFF1Anumber \u662F\u8981\u6D82\u7684\u4E2A\u6570\uFF0Cunit \u662F\u8FD9\u4E2A\u4E2A\u6570\u6570\u7684\u662F\u5341\u5206\u4E4B\u4E00\uFF08tenths\uFF09\u8FD8\u662F\u767E\u5206\u4E4B\u4E00\uFF08hundredths\uFF09\uFF0C\u7A0B\u5E8F\u628A\u5B83\u6362\u6210\u7EC3\u4E60\u6253\u5F00\u65F6\u5361\u7247\u7684\u5355\u4F4D\uFF08number 4\u3001unit tenths \u5728\u767E\u5206\u4E4B\u4E00\u7684\u5361\u7247\u4E0A\u662F 40\uFF09\u3002' + AREA_GRID_PRACTICE,
   "math/number_line_steps@1": "\u6570\u8F74\u5206\u6B65\uFF1A\u4E00\u6761\u6570\u8F74\u4E0A\u4ECE\u8D77\u70B9\u8D70\u4E00\u5230\u56DB\u6B65\uFF0C\u6BCF\u6B65\u81EA\u5DF1\u7684\u6570\uFF08moves \u7684\u5404\u884C\uFF1Aby \u6B63\u6570\u662F\u52A0\u3001\u8D1F\u6570\u662F\u51CF\uFF0C\u4E0D\u4E3A 0\uFF1Blabel \u662F\u8FD9\u4E00\u6B65\u7684\u540D\u5B57\uFF0C\u5982\u300C\u6574\u5341\u300D\uFF0C\u4E0D\u5199\u65F6\u7A0B\u5E8F\u5199\u51FA +5\u3001\u22123\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u5404\u6B65\uFF0838 + 5\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u5404\u4E2A\u843D\u70B9\u548C\u7EC8\u70B9\uFF1Bstart \u65F6\u9898\u76EE\u7ED9\u7EC8\u70B9\u548C\u5404\u6B65\uFF08? + 3 = 8\uFF09\uFF0C\u7A0B\u5E8F\u5012\u7740\u7B97\u8D77\u70B9\uFF1Bmove \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u548C\u7EC8\u70B9\uFF08\u4ECE 5 \u6570\u5230 12\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8FD9\u4E00\u6B65\uFF0C\u4E0D\u5199 moves\uFF1Bstart \u5C5E\u4E8E end \u548C move\uFF0Cend \u5C5E\u4E8E start \u548C move\uFF0Cmoves \u5C5E\u4E8E end \u548C start\uFF1Bvia \u662F next_ten \u65F6\u8D8A\u8FC7\u6574\u5341\u7684\u4E00\u6B65\u753B\u6210\u4E24\u8DF3\uFF0C\u5148\u5230\u8FD9\u4E2A\u6574\u5341\u518D\u8DF3\u5269\u4E0B\u7684\uFF0838 + 5 \u753B\u6210 38 \u2192 40 \u2192 43\uFF09\uFF0Cnext_whole \u65F6\u5728\u6574\u6570\u5904\u4E00\u6837\u62C6\uFF0C\u62C6\u5F00\u7684\u4E24\u8DF3\u7531\u7A0B\u5E8F\u7B97\uFF1Bstart\u3001end \u548C by \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0838\u3001-3\u30010.75\u30013/4\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u7B97\u5F0F\uFF0838 + 2 + 3 = 43\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u548C\u7B97\u5F0F\uFF1Bshown \u662F\u753B\u51FA\u524D\u51E0\u6B65\uFF080 \u5230\u6B65\u6570\uFF09\uFF0C\u4E0D\u5199\u65F6\u5168\u90E8\u753B\u51FA\uFF1B\u7EBF\u6309\u5168\u90E8\u7684\u6B65\u5B9A\u5927\u5C0F\uFF0C\u6240\u4EE5 shown \u53D8\u65F6\u5361\u7247\u5927\u5C0F\u4E0D\u53D8\uFF0C\u6CA1\u753B\u5B8C\u65F6\u53EA\u753B\u5230\u5DF2\u8DF3\u5230\u7684\u70B9\uFF0C\u4E0D\u753B\u7EC8\u70B9\uFF1B\u7B49\u8DDD\u7684\u8DF3\uFF083 \u8DF3\u6BCF\u8DF3 4\uFF09\u7528 number_line_skips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u7EC8\u70B9\u3001\u6BCF\u4E00\u6B65\u7684\u6570\u3001\u753B\u51FA\u51E0\u6B65\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_skips@1": "\u6570\u8F74\u7B49\u8DDD\u8DF3\uFF1A\u4ECE\u8D77\u70B9\uFF08start\uFF0C\u9ED8\u8BA4 0\uFF09\u4E00\u8DF3\u4E00\u8DF3\u7B49\u8DDD\u5730\u8DF3\uFF0C\u6BCF\u8DF3 size\uFF08\u5927\u4E8E 0\uFF09\uFF0C\u8DF3 count \u6B21\uFF081 \u5230 24\uFF09\uFF1Bunknown \u5199\u9898\u76EE\u95EE\u7684\u662F\u54EA\u4E2A\u6570\uFF1Aend \u65F6\u9898\u76EE\u7ED9\u6BCF\u8DF3\u591A\u5C11\u548C\u8DF3\u51E0\u6B21\uFF084 \u8DF3\u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u7EC8\u70B9\u548C\u6BCF\u4E2A\u843D\u70B9\uFF0Cdirection \u5199\u5F80\u524D\uFF08forward\uFF0C\u52A0\uFF09\u8FD8\u662F\u5F80\u56DE\uFF08back\uFF0C\u51CF\uFF09\uFF1Bcount \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u6BCF\u8DF3\u591A\u5C11\uFF08\u4ECE 0 \u5230 12 \u6BCF\u8DF3 3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u8DF3\u51E0\u6B21\uFF0C\u7EC8\u70B9\u4E0D\u662F\u6574\u8DF3\u65F6\u753B\u51FA\u6574\u8DF3\u518D\u753B\u5269\u4E0B\u7684\u4E00\u6BB5\uFF0C\u5199\u51FA\u4F59\u6570\uFF0814 \xF7 3 = 4 \u4F59 2\uFF09\uFF0C\u7EC8\u70B9\u5728\u8D77\u70B9\u5DE6\u8FB9\u65F6\u5F80\u56DE\u8DF3\uFF1Bsize \u65F6\u9898\u76EE\u7ED9\u8D77\u70B9\u3001\u7EC8\u70B9\u548C\u8DF3\u51E0\u6B21\uFF0812 \u5206 4 \u8DF3\uFF09\uFF0C\u7A0B\u5E8F\u7B97\u6BCF\u8DF3\u591A\u5C11\uFF0C\u4E0D\u662F\u6574\u6570\u65F6\u7167\u6837\u51C6\u786E\u5730\u7B97\uFF087 \u5206 3 \u8DF3\u6BCF\u8DF3 7/3\uFF09\uFF0C\u523B\u5EA6\u8DDF\u7740\u8FD9\u4E2A\u6570\uFF1Bsize \u5C5E\u4E8E end \u548C count\uFF0Ccount \u5C5E\u4E8E end \u548C size\uFF0Cend \u5C5E\u4E8E count \u548C size\uFF0Cdirection \u53EA\u5C5E\u4E8E end\uFF1Bstart\u3001size \u548C end \u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF0812\u30010.5\u30012/3\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\u523B\u5EA6\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1B\u56FE\u4E0B\u5199\u51FA\u4E58\u6CD5\u6216\u9664\u6CD5\uFF084 \xD7 3 = 12\u300112 \xF7 3 = 4\uFF09\uFF0Creveal \u5173\u4E0A\u65F6\u9898\u76EE\u95EE\u7684\u6570\u5199\u6210\u300C?\u300D\uFF0C\u8DF3\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u6BCF\u4E2A\u843D\u70B9\u3001\u7EC8\u70B9\u3001\u8DF3\u7684\u6B21\u6570\u3001\u6BCF\u8DF3\u591A\u5C11\u548C\u4F59\u6570\uFF1B\u6BCF\u6B65\u4E0D\u4E00\u6837\u7684\u8DEF\u7EBF\u7528 number_line_steps\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u8D77\u70B9\u3001\u6BCF\u8DF3\u591A\u5C11\u3001\u8DF3\u51E0\u6B21\u3001\u7EC8\u70B9\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
   "math/number_line_points@1": "\u6570\u8F74\u4E0A\u7684\u51E0\u4E2A\u6570\uFF1A\u4E24\u5230\u516B\u4E2A\u6570\u5404\u753B\u4E00\u4E2A\u70B9\u5728\u540C\u4E00\u6761\u6570\u8F74\u4E0A\uFF08values \u7684\u5404\u884C\uFF1Avalue \u662F\u8FD9\u4E2A\u6570\uFF0C\u7167\u9898\u76EE\u5199\u51FA\u7684\u6837\u5B50\u5199\u6210\u6587\u5B57\uFF08-3\u30010.37\u30011/2\u30011 3/4\uFF09\uFF0C\u7A0B\u5E8F\u6309\u5199\u51FA\u7684\u5355\u4F4D\u753B\uFF086/8 \u662F\u516B\u5206\u4E4B\u4E00\uFF09\uFF1Blabel \u662F\u8FD9\u4E2A\u70B9\u4EE3\u8868\u4EC0\u4E48\uFF0C\u5982\u4EBA\u540D\u6216\u300C\u4E0D\u53EF\u80FD\u300D\uFF0C\u5199\u5728\u70B9\u4E0A\uFF0C\u4E0D\u5199\u65F6\u5199\u8FD9\u4E2A\u6570\uFF09\uFF1B\u6570\u53EF\u4EE5\u662F\u6574\u6570\u3001\u5C0F\u6570\u3001\u5206\u6570\u6216\u8D1F\u6570\uFF0C\u5355\u4F4D\u53EF\u4EE5\u5404\u4E0D\u76F8\u540C\uFF1B\u523B\u5EA6\u7531\u7A0B\u5E8F\u5B9A\uFF1Bshow \u5199\u7A0B\u5E8F\u518D\u7B97\u51FA\u5E76\u753B\u51FA\u4EC0\u4E48\uFF1Anone \u53EA\u753B\u70B9\uFF0Corder \u5728\u56FE\u4E0B\u4ECE\u5C0F\u5230\u5927\u5199\u51FA\u987A\u5E8F\uFF08\u22123 < 1/2 < 2.5\uFF0C\u76F8\u7B49\u7684\u7528 =\uFF09\uFF0Cgaps \u5728\u6BCF\u4E24\u4E2A\u76F8\u90BB\u7684\u6570\u4E4B\u95F4\u753B\u5F27\u5199\u51FA\u5B83\u4EEC\u7684\u5DEE\uFF0Cfrom_zero \u4ECE 0 \u5230\u6BCF\u4E2A\u6570\u753B\u5F27\u5199\u51FA\u5B83\u5230 0 \u7684\u8DDD\u79BB\uFF1Bzoom \u65F6\u7EBF\u4E0B\u591A\u753B\u4E00\u6761\uFF0C\u628A\u7B2C\u4E00\u4E2A\u6570\u6240\u5728\u7684\u90A3\u4E00\u683C\u653E\u5927\u6210\u5341\u4EFD\uFF080.37 \u5728 0.3 \u5230 0.4 \u4E4B\u95F4\uFF09\uFF1Bmixed \u65F6\u5927\u4E8E 1 \u7684\u5206\u6570\u5199\u6210\u5E26\u5206\u6570\uFF1Breveal \u5173\u4E0A\u65F6\u987A\u5E8F\u3001\u5DEE\u548C\u8DDD\u79BB\u5199\u6210\u300C?\u300D\uFF0C\u70B9\u7167\u753B\uFF08reveal \u9ED8\u8BA4\u6253\u5F00\uFF09\uFF1B\u7A0B\u5E8F\u7B97\u51FA\u987A\u5E8F\u3001\u6700\u5927\u548C\u6700\u5C0F\u7684\u6570\u3001\u76F8\u90BB\u7684\u5DEE\u548C\u5230 0 \u7684\u8DDD\u79BB\uFF1B\u540C\u4E00\u4E2A\u6570\u7684\u51E0\u79CD\u5199\u6CD5\u7528 number_line_names\uFF0C\u5206\u6570\u6761\u4E0A\u6BD4\u8F83\u5206\u6570\u7528 fraction_strips\uFF1B\u8BFE\u4E2D\u53EF\u4EE5\u6539\u53D8\u6BCF\u4E2A\u6570\u3001show\uFF0C\u6216\u662F\u5426\u5199\u51FA\u7B54\u6848\u3002",
@@ -50104,6 +50235,15 @@ function routeBTargetTerms(capabilities) {
 }
 function routeBTargetTerm(capability2, parameter) {
   return Object.entries(ROUTE_B_SET_FIRST[capability2] ?? {}).find(([, values]) => values.includes(parameter))?.[0];
+}
+function isAreaGrid(capability2, args) {
+  return capability2 === "math/hundred_grid@1" && typeof args.area === "string" && Object.hasOwn(HUNDRED_GRID_AREAS, args.area);
+}
+function routeBImpliedTargetTerm(capability2, term, card) {
+  return term === "unit" && isAreaGrid(capability2, card.args) ? "hundredths" : void 0;
+}
+function routeBPracticeGuide(capability2, args) {
+  return isAreaGrid(capability2, args) ? { practice_guide: AREA_GRID_PRACTICE } : {};
 }
 var PHASES2 = ["before_speech", "during_speech", "after_speech"];
 function setFirstOrder(actions, capabilityOf, writtenPhase = () => -1) {
@@ -50986,9 +51126,9 @@ function numberDefinition(plan, index, path2) {
 }
 function namedNumbers(text8, plan) {
   return text8.replace(/\bn([1-9])\b/gu, (placeholder, digit) => {
-    const label2 = plan.numbers?.[Number(digit) - 1]?.label?.trim();
-    if (!label2) return placeholder;
-    return /([A-Za-z\u03b1-\u03c9])$/u.exec(label2)?.[1] ?? label2;
+    const label = plan.numbers?.[Number(digit) - 1]?.label?.trim();
+    if (!label) return placeholder;
+    return /([A-Za-z\u03b1-\u03c9])$/u.exec(label)?.[1] ?? label;
   });
 }
 var SUBSCRIPT_DIGITS = "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089";
@@ -50996,9 +51136,9 @@ var SUPERSCRIPT_DIGITS = "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079
 function displayNumberSymbols(plan, indexes) {
   const requested = /* @__PURE__ */ new Map();
   for (const index of [...new Set(indexes)].sort((a, b) => a - b)) {
-    const label2 = plan.numbers?.[index - 1]?.label?.trim();
-    const suffix = label2 && /(?:^|[^A-Za-z\u0370-\u03ff])([A-Za-z\u0370-\u03ff])$/u.exec(label2)?.[1];
-    requested.set(index, suffix || label2 || `n${index}`);
+    const label = plan.numbers?.[index - 1]?.label?.trim();
+    const suffix = label && /(?:^|[^A-Za-z\u0370-\u03ff])([A-Za-z\u0370-\u03ff])$/u.exec(label)?.[1];
+    requested.set(index, suffix || label || `n${index}`);
   }
   const counts = /* @__PURE__ */ new Map();
   for (const name of requested.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -51322,8 +51462,8 @@ function figureDeclaredNumbers(parameters3) {
 function isDegreeUnit(unit5) {
   return DEGREE_UNITS.includes(unit5.normalize("NFKC").trim().toLowerCase());
 }
-function namesNoAngle(label2) {
-  return /斜率|坡度|slope|gradient/iu.test(label2 ?? "");
+function namesNoAngle(label) {
+  return /斜率|坡度|slope|gradient/iu.test(label ?? "");
 }
 function figureDegreeUnits(content, plan, path2) {
   const figure = content.parameters?.figure;
@@ -51446,8 +51586,8 @@ function settleFigure(figure, plan) {
   const asked = settleAskedParts(candidate);
   return { figure: asked.figure, settled: [...notes, ...asked.settled] };
 }
-function marksAsked(label2) {
-  return typeof label2 === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label2.trim());
+function marksAsked(label) {
+  return typeof label === "string" && /^(?:.*[^<>≤≥≠!＜＞！=＝\s]\s*[=＝]\s*)?[?？]$/u.test(label.trim());
 }
 function settleAskedParts(figure) {
   if (figureNumbers({ figure }).length || figureDeclaredNumbers({ figure }).length) return { figure, settled: [] };
@@ -51494,7 +51634,7 @@ function buildSettledFigure(options) {
     if (typeof raw !== "string" || !raw.trim()) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at3, "name a point written in points");
     return raw.trim();
   };
-  const label2 = (raw) => typeof raw === "string" ? { label: raw } : {};
+  const label = (raw) => typeof raw === "string" ? { label: raw } : {};
   const appears = (raw, at3) => {
     if (!present(raw)) return {};
     const from = isRecord(raw) ? numeral2(raw.from) : void 0;
@@ -51512,13 +51652,13 @@ function buildSettledFigure(options) {
     if (!present(raw)) return void 0;
     const [min, max] = isRecord(raw) ? [numeral2(raw.min), numeral2(raw.max)] : [];
     if (!isRecord(raw) || min === void 0 || max === void 0) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", at3, "an axis has min and max, as numbers");
-    return { min, max, ...label2(raw.label) };
+    return { min, max, ...label(raw.label) };
   };
   const points = list4(figure.points).map((point, index) => {
     const at3 = `${path2}.points[${index}]`;
     const common2 = {
       name: name(point.name, `${at3}.name`),
-      ...label2(point.show_coordinates === true ? shownLabel(point) : point.label),
+      ...label(point.show_coordinates === true ? shownLabel(point) : point.label),
       ...point.hidden === true ? { hidden: true } : {},
       ...point.show_coordinates === true ? { show_coordinates: true } : {},
       ...appears(point.appears, `${at3}.appears`)
@@ -51601,14 +51741,14 @@ function buildSettledFigure(options) {
         ...kind ? { kind } : {},
         ...segment.dashed === true ? { dashed: true } : {},
         ...segment.show_length === true ? { show_length: true } : {},
-        ...label2(segment.show_length === true ? withoutWrittenMeasure(segment.label, lengthUnits(figure.unit)) : segment.label),
+        ...label(segment.show_length === true ? withoutWrittenMeasure(segment.label, lengthUnits(figure.unit)) : segment.label),
         ...appears(segment.appears, `${at3}.appears`)
       };
     }),
     polygons: list4(figure.polygons).map((polygon, index) => {
       const at3 = `${path2}.polygons[${index}]`;
       const corners = Array.isArray(polygon.corners) ? polygon.corners.map((corner, cornerIndex) => name(corner, `${at3}.corners[${cornerIndex}]`)) : [];
-      return { corners, ...label2(polygon.label), ...appears(polygon.appears, `${at3}.appears`) };
+      return { corners, ...label(polygon.label), ...appears(polygon.appears, `${at3}.appears`) };
     }),
     circles: list4(figure.circles).map((circle, index) => {
       const at3 = `${path2}.circles[${index}]`;
@@ -51617,13 +51757,13 @@ function buildSettledFigure(options) {
         center: name(circle.center, `${at3}.center`),
         ...radius !== void 0 ? { radius } : {},
         ...present(circle.through) ? { through: name(circle.through, `${at3}.through`) } : {},
-        ...label2(circle.label),
+        ...label(circle.label),
         ...appears(circle.appears, `${at3}.appears`)
       };
     }),
     arcs: list4(figure.arcs).map((arc, index) => {
       const at3 = `${path2}.arcs[${index}]`;
-      const common2 = { center: name(arc.center, `${at3}.center`), ...label2(arc.label), ...appears(arc.appears, `${at3}.appears`) };
+      const common2 = { center: name(arc.center, `${at3}.center`), ...label(arc.label), ...appears(arc.appears, `${at3}.appears`) };
       if (present(arc.through)) {
         if (!Array.isArray(arc.through)) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${at3}.through`, "through is a list of one or two point names");
         const through = arc.through.map((each, k) => name(each, `${at3}.through[${k}]`));
@@ -51639,7 +51779,7 @@ function buildSettledFigure(options) {
         from: name(angle.from, `${at3}.from`),
         to: name(angle.to, `${at3}.to`),
         show,
-        ...label2(show === "size" ? withoutWrittenMeasure(angle.label, DEGREE_UNITS) : angle.label),
+        ...label(show === "size" ? withoutWrittenMeasure(angle.label, DEGREE_UNITS) : angle.label),
         ...appears(angle.appears, `${at3}.appears`)
       };
     })
@@ -51658,9 +51798,9 @@ function buildSettledFigure(options) {
   }
   return { ...built, degree_numbers: built.degree_numbers.map(alias) };
 }
-function stripWrittenCoordinates(label2) {
-  const text8 = label2.replace(/[\s.。;；!！?？…]*$/u, "");
-  if (!/[)）]$/u.test(text8)) return label2;
+function stripWrittenCoordinates(label) {
+  const text8 = label.replace(/[\s.。;；!！?？…]*$/u, "");
+  if (!/[)）]$/u.test(text8)) return label;
   let depth = 0;
   const commas = [];
   for (let index = text8.length - 1; index >= 0; index -= 1) {
@@ -51669,12 +51809,12 @@ function stripWrittenCoordinates(label2) {
     else if (char === "(" || char === "\uFF08") {
       depth -= 1;
       if (depth > 0) continue;
-      if (commas.length !== 1) return label2;
+      if (commas.length !== 1) return label;
       const sides = [text8.slice(index + 1, commas[0]), text8.slice(commas[0] + 1, text8.length - 1)];
-      return sides.every(isWrittenValue) ? text8.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label2;
+      return sides.every(isWrittenValue) ? text8.slice(0, index).replace(/\s*[:：=＝]?\s*$/u, "") : label;
     } else if (depth === 1 && /[,，]/u.test(char)) commas.push(index);
   }
-  return label2;
+  return label;
 }
 function isWrittenValue(side) {
   const value2 = side.trim();
@@ -51686,17 +51826,17 @@ function shownLabel(point) {
   const stripped = withoutCoordinates(point.name);
   return stripped !== point.name.trim() ? stripped : point.label;
 }
-function withoutCoordinates(label2) {
-  if (typeof label2 !== "string") return label2;
-  return stripWrittenCoordinates(label2).trim();
+function withoutCoordinates(label) {
+  if (typeof label !== "string") return label;
+  return stripWrittenCoordinates(label).trim();
 }
-function withoutWrittenMeasure(label2, units) {
-  if (typeof label2 !== "string") return label2;
+function withoutWrittenMeasure(label, units) {
+  if (typeof label !== "string") return label;
   const unit5 = `(?:${[...units].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`;
   const number = "(?:\\d{1,3}(?:[,\uFF0C]\\d{3})+(?:\\.\\d*)?|\\d+(?:\\.\\d*)?|\\.\\d+)";
   const free = "(?<![\\p{Script=Latin}\\p{Script=Greek}\\p{N}_/.^*\xD7\xF7+\\-\u2212\u2032'])";
   const only6 = units === DEGREE_UNITS ? "(?:\\d{2,}(?:\\.\\d*)?|\\d*\\.\\d+)" : number;
-  const text8 = label2.replace(/[\s.。;；!！?？…]*$/u, "");
+  const text8 = label.replace(/[\s.。;；!！?？…]*$/u, "");
   for (const pattern of [
     new RegExp(`\\s*(?:[=\uFF1D\u2248]|(?<!\\p{N}\\s*)[:\uFF1A])\\s*${number}\\s*${unit5}?$`, "iu"),
     new RegExp(`\\s*${free}${number}\\s*${unit5}$`, "iu"),
@@ -51704,7 +51844,7 @@ function withoutWrittenMeasure(label2, units) {
   ]) {
     if (pattern.test(text8)) return text8.replace(pattern, "").replace(/(?:\s*(?:约为|大约|约|为|是|等于)|\s+(?:is|equals|about))$/iu, "").trim();
   }
-  return label2;
+  return label;
 }
 var DEGREE_UNITS = ["\xB0", "\u5EA6", "degrees", "degree", "deg"];
 var LENGTH_UNIT_NAMES = [
@@ -52497,8 +52637,8 @@ function polynomial(tokens) {
   }
   if (stack.length === 1 && stack[0].every(Number.isFinite)) return stack[0];
 }
-function vertexRole(label2) {
-  const normalized = label2.normalize("NFKC").toLowerCase().trim().replace(/[-‐‑–\s]+/g, "");
+function vertexRole(label) {
+  const normalized = label.normalize("NFKC").toLowerCase().trim().replace(/[-‐‑–\s]+/g, "");
   if (/^(?:顶点(?:的)?(?:横坐标|x坐标)h?|vertexxcoordinate|xcoordinateofthevertex|horizontalcoordinateofthevertex)$/u.test(normalized)) return "h";
   if (/^(?:顶点(?:的)?(?:纵坐标|y坐标)k?|vertexycoordinate|ycoordinateofthevertex|verticalcoordinateofthevertex)$/u.test(normalized)) return "k";
 }
@@ -52517,14 +52657,14 @@ function sectionText(draft) {
     ...(draft.student_activities ?? []).flatMap((activity) => clauses(activity.prompt))
   ];
 }
-function xPositionLabel(label2) {
-  if (/\b(max|min)\b|最大|最小/iu.test(label2)) return false;
-  return /^\s*x\s*$/iu.test(label2) || /(^|[^A-Za-z])x\s*[-_ ]?\s*的?\s*(坐标|座标|值|coordinate|value)/iu.test(label2);
+function xPositionLabel(label) {
+  if (/\b(max|min)\b|最大|最小/iu.test(label)) return false;
+  return /^\s*x\s*$/iu.test(label) || /(^|[^A-Za-z])x\s*[-_ ]?\s*的?\s*(坐标|座标|值|coordinate|value)/iu.test(label);
 }
-function axisVariableLabel(label2, visual) {
+function axisVariableLabel(label, visual) {
   const axis = visual.parameters?.x_label;
   const normalize2 = (text8) => text8.normalize("NFKC").trim().toLowerCase();
-  return typeof axis === "string" && normalize2(axis) !== "" && normalize2(axis) === normalize2(label2);
+  return typeof axis === "string" && normalize2(axis) !== "" && normalize2(axis) === normalize2(label);
 }
 function curveExistsAt(visual, xs) {
   const tokens = visual.parameters?.expression_tokens;
@@ -52582,9 +52722,9 @@ function normalizePlotDraftBindings(draft, context) {
   };
   const bound = (visual) => visual.capability === "function_plot" ? [...plotCurveNumbers(visual.parameters), ...validSamples(visual)] : visual.numbers ?? [];
   const controlsNamed = (number) => {
-    const label2 = outline.numbers?.[number - 1]?.label?.trim().toLowerCase();
-    if (!label2) return false;
-    const roleLabel = vertexRole(label2) ? label2.replace(/[hk]$/u, "").trim() : label2;
+    const label = outline.numbers?.[number - 1]?.label?.trim().toLowerCase();
+    if (!label) return false;
+    const roleLabel = vertexRole(label) ? label.replace(/[hk]$/u, "").trim() : label;
     const singleSymbol = /^[a-z]$/u.test(roleLabel) ? new RegExp(`\\b${roleLabel}\\b`, "iu") : void 0;
     return text8.some((line) => positiveInstruction(line, interactionVerb) && (singleSymbol ? singleSymbol.test(line) : line.toLowerCase().includes(roleLabel)));
   };
@@ -52733,13 +52873,13 @@ function normalizePlotInputInstructions(plan) {
   for (const section of plan.sections) for (const moment of section.moments) {
     moment.narration = moment.narration.replace(
       /(?:directly\s+)?drag(ging)?\s+(?:the\s+)?point\s+([AB])\b/gi,
-      (match, ing, label2) => `${/^[A-Z]/u.test(match) ? "C" : "c"}hang${ing ? "ing" : "e"} the x-coordinate of point ${label2}`
+      (match, ing, label) => `${/^[A-Z]/u.test(match) ? "C" : "c"}hang${ing ? "ing" : "e"} the x-coordinate of point ${label}`
     ).replace(
       /(?:移动|调整|拖动|拖拽)点\s*([AB])\s*(?:或|和|、)\s*(?:点\s*)?([AB])(?:的)?(?:位置|横坐标)/g,
       (_match, first, second) => `\u6539\u53D8\u70B9 ${first} \u6216\u70B9 ${second} \u7684\u6A2A\u5750\u6807`
     ).replace(
       /(?:直接)?拖(?:动|拽)(?:图上|图中|曲线上)?(?:的)?点\s*([AB])/g,
-      (_match, label2) => `\u6539\u53D8\u70B9 ${label2} \u7684\u6A2A\u5750\u6807`
+      (_match, label) => `\u6539\u53D8\u70B9 ${label} \u7684\u6A2A\u5750\u6807`
     );
     if (samplesFixedLine) {
       moment.narration = moment.narration.replace(
@@ -53430,7 +53570,7 @@ function namesToNumbers(formula, labels, visualNumbers) {
   const equals = formula.indexOf("=");
   const left = equals >= 0 ? formula.slice(0, equals + 1) : "";
   const right = equals >= 0 ? formula.slice(equals + 1) : formula;
-  const symbol = (label2) => /([A-Za-z\u03b1-\u03c9])$/u.exec(label2.trim())?.[1];
+  const symbol = (label) => /([A-Za-z\u03b1-\u03c9])$/u.exec(label.trim())?.[1];
   const known3 = (name) => {
     const lower = name.toLowerCase();
     return lower === "x" || lower === "pi" || lower === "e" || /^n\d+$/u.test(lower) || formulaFunctions.has(lower);
@@ -53499,14 +53639,14 @@ function lowerPoints(parameters3, numberCount) {
     const fixed = point && typeof point.x === "number" && Number.isFinite(point.x) && typeof point.y === "number" && Number.isFinite(point.y) && point.slider === void 0;
     const moving = point && typeof point.slider === "string" && point.x === void 0 && point.y === void 0;
     if (!fixed && !moving) fail2("LESSON_PLAN_POINT", where, 'a point is either {x, y}, a fixed point on the curve, or {slider: "n1"}, a point the learner drags by that lesson number');
-    const label2 = typeof point.label === "string" && point.label.trim() && point.label.trim().length <= 16 ? point.label.trim() : void 0;
-    if (fixed) return { kind: "fixed", x: point.x, y: point.y, ...label2 ? { label: label2 } : {} };
+    const label = typeof point.label === "string" && point.label.trim() && point.label.trim().length <= 16 ? point.label.trim() : void 0;
+    if (fixed) return { kind: "fixed", x: point.x, y: point.y, ...label ? { label } : {} };
     const match = /^\s*n(\d+)\s*$/iu.exec(point.slider);
     const number = match ? Number(match[1]) : Number.NaN;
     if (!(number >= 1 && number <= numberCount)) {
       fail2("LESSON_PLAN_POINT", `${where}.slider`, numberCount ? `the slider of a dragged point is one of the lesson numbers n1 to n${numberCount}` : "this lesson has no lesson numbers, so no point can be dragged: write the point as {x, y}");
     }
-    return { kind: "moving", number, ...label2 ? { label: label2 } : {} };
+    return { kind: "moving", number, ...label ? { label } : {} };
   });
   const fixedItem = items.find((item) => item.kind === "fixed"), movingItem = items.find((item) => item.kind === "moving");
   if (fixedItem && movingItem) {
@@ -53523,7 +53663,7 @@ function lowerPoints(parameters3, numberCount) {
     parameters3.sample_x_numbers = numbers;
     const labels = items.map((item) => item.label);
     const free = ["A", "B"].filter((name) => !labels.includes(name));
-    if (labels.some((label2) => label2 !== void 0)) parameters3.sample_labels = labels.map((label2) => label2 ?? (items.length === 2 ? free.shift() : "P"));
+    if (labels.some((label) => label !== void 0)) parameters3.sample_labels = labels.map((label) => label ?? (items.length === 2 ? free.shift() : "P"));
     return true;
   }
   const xs = items.map((item) => item.x);
@@ -53581,7 +53721,7 @@ function prepareMakeTenSteps(outline, section, drafts, language) {
   if ("fault" in found) return;
   const { a, b } = found.problem;
   const big = Math.max(a, b), toTen = 10 - big, rest = Math.min(a, b) - toTen;
-  const labels = ["\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09", "\u8865\u6210\u5341\u7684\u4E00\u6B65", "\u5269\u4E0B\u7684\u4E00\u6B65"].map((label2) => lessonText(language, label2));
+  const labels = ["\u6570\u8F74\u7684\u8D77\u70B9\uFF08\u5927\u6570\uFF09", "\u8865\u6210\u5341\u7684\u4E00\u6B65", "\u5269\u4E0B\u7684\u4E00\u6B65"].map((label) => lessonText(language, label));
   if (numbers.some((number) => number.label === labels[0]) || numbers.length + 3 > 16) return;
   outline.numbers = [
     ...numbers,
@@ -55854,8 +55994,8 @@ var path = {
   shortbaraboveleftharpoon: "M7,435c-4,4,-6.3,8.7,-7,14c0,5.3,0.7,9,2,11\nc1.3,2,5.3,5.3,12,10c90.7,54,156,130,196,228c3.3,10.7,6.3,16.3,9,17c2,0.7,5,1,9,\n1c0,0,5,0,5,0c10.7,0,16.7,-2,18,-6c2,-2.7,1,-9.7,-3,-21c-32,-87.3,-82.7,-157.7,\n-152,-211c0,0,-3,-3,-3,-3l399907,0l0,-40c-399126,0,-399993,0,-399993,0z\nM93 435 v40 H400000 v-40z M500 241 v40 H400000 v-40z M500 241 v40 H400000 v-40z",
   shortrightharpoonabovebar: "M53,241l0,40c398570,0,399437,0,399437,0\nc4.7,-4.7,7,-9.3,7,-14c0,-9.3,-3.7,-15.3,-11,-18c-92.7,-56.7,-159,-133.7,-199,\n-231c-3.3,-9.3,-6,-14.7,-8,-16c-2,-1.3,-7,-2,-15,-2c-10.7,0,-16.7,2,-18,6\nc-2,2.7,-1,9.7,3,21c15.3,42,36.7,81.8,64,119.5c27.3,37.7,58,69.2,92,94.5z\nM500 241 v40 H399408 v-40z M500 435 v40 H400000 v-40z"
 };
-var tallDelim = function tallDelim2(label2, midHeight) {
-  switch (label2) {
+var tallDelim = function tallDelim2(label, midHeight) {
+  switch (label) {
     case "lbrack":
       return "M403 1759 V84 H666 V0 H319 V1759 v" + midHeight + " v1759 v84 h347 v-84\nH403z M403 1759 V0 H319 V1759 v" + midHeight + " v1759 v84 h84z";
     case "rbrack":
@@ -60971,8 +61111,8 @@ var stretchyCodePoint = {
   "\\cdleftarrow": "\u2190",
   "\\cdlongequal": "="
 };
-var stretchyMathML = function stretchyMathML2(label2) {
-  var node = new MathNode("mo", [new TextNode(stretchyCodePoint[label2.replace(/^\\/, "")])]);
+var stretchyMathML = function stretchyMathML2(label) {
+  var node = new MathNode("mo", [new TextNode(stretchyCodePoint[label.replace(/^\\/, "")])]);
   node.setAttribute("stretchy", "true");
   return node;
 };
@@ -61030,18 +61170,18 @@ var wideAccentLabels = /* @__PURE__ */ new Set(["widehat", "widecheck", "widetil
 var stretchySvg = function stretchySvg2(group, options) {
   function buildSvgSpan_() {
     var viewBoxWidth = 4e5;
-    var label2 = group.label.slice(1);
-    if (wideAccentLabels.has(label2) && "base" in group) {
+    var label = group.label.slice(1);
+    if (wideAccentLabels.has(label) && "base" in group) {
       var numChars = group.base.type === "ordgroup" ? group.base.body.length : 1;
       var viewBoxHeight;
       var pathName;
       var _height;
       if (numChars > 5) {
-        if (label2 === "widehat" || label2 === "widecheck") {
+        if (label === "widehat" || label === "widecheck") {
           viewBoxHeight = 420;
           viewBoxWidth = 2364;
           _height = 0.42;
-          pathName = label2 + "4";
+          pathName = label + "4";
         } else {
           viewBoxHeight = 312;
           viewBoxWidth = 2340;
@@ -61050,11 +61190,11 @@ var stretchySvg = function stretchySvg2(group, options) {
         }
       } else {
         var imgIndex = [1, 1, 2, 2, 3, 3][numChars];
-        if (label2 === "widehat" || label2 === "widecheck") {
+        if (label === "widehat" || label === "widecheck") {
           viewBoxWidth = [0, 1062, 2364, 2364, 2364][imgIndex];
           viewBoxHeight = [0, 239, 300, 360, 420][imgIndex];
           _height = [0, 0.24, 0.3, 0.3, 0.36, 0.42][imgIndex];
-          pathName = label2 + imgIndex;
+          pathName = label + imgIndex;
         } else {
           viewBoxWidth = [0, 600, 1033, 2339, 2340][imgIndex];
           viewBoxHeight = [0, 260, 286, 306, 312][imgIndex];
@@ -61076,9 +61216,9 @@ var stretchySvg = function stretchySvg2(group, options) {
       };
     } else {
       var spans = [];
-      var data2 = katexImagesData[label2];
+      var data2 = katexImagesData[label];
       if (!data2) {
-        throw new Error('No SVG data for "' + label2 + '".');
+        throw new Error('No SVG data for "' + label + '".');
       }
       var paths = data2[0], _minWidth = data2[1], _viewBoxHeight = data2[2];
       var _height2 = _viewBoxHeight / 1e3;
@@ -61087,7 +61227,7 @@ var stretchySvg = function stretchySvg2(group, options) {
       var aligns;
       if (numSvgChildren === 1) {
         if (data2.length !== 4) {
-          throw new Error('Expected 4-tuple for single-path SVG data "' + label2 + '".');
+          throw new Error('Expected 4-tuple for single-path SVG data "' + label + '".');
         }
         widthClasses = ["hide-tail"];
         aligns = [data2[3]];
@@ -61135,12 +61275,12 @@ var stretchySvg = function stretchySvg2(group, options) {
   }
   return span3;
 };
-var stretchyEnclose = function stretchyEnclose2(inner2, label2, topPad, bottomPad, options) {
+var stretchyEnclose = function stretchyEnclose2(inner2, label, topPad, bottomPad, options) {
   var img;
   var totalHeight = inner2.height + inner2.depth + topPad + bottomPad;
-  if (/fbox|color|angl/.test(label2)) {
-    img = makeSpan(["katex-stretchy", label2], [], options);
-    if (label2 === "fbox") {
+  if (/fbox|color|angl/.test(label)) {
+    img = makeSpan(["katex-stretchy", label], [], options);
+    if (label === "fbox") {
       var color = options.color && options.getColor();
       if (color) {
         img.style.borderColor = color;
@@ -61148,7 +61288,7 @@ var stretchyEnclose = function stretchyEnclose2(inner2, label2, topPad, bottomPa
     }
   } else {
     var lines = [];
-    if (/^[bx]cancel$/.test(label2)) {
+    if (/^[bx]cancel$/.test(label)) {
       lines.push(new LineNode({
         "x1": "0",
         "y1": "0",
@@ -61157,7 +61297,7 @@ var stretchyEnclose = function stretchyEnclose2(inner2, label2, topPad, bottomPa
         "stroke-width": "0.046em"
       }));
     }
-    if (/^x?cancel$/.test(label2)) {
+    if (/^x?cancel$/.test(label)) {
       lines.push(new LineNode({
         "x1": "0",
         "y1": "100%",
@@ -61881,25 +62021,25 @@ defineFunction({
   },
   htmlBuilder(group, options) {
     var newOptions = options.havingStyle(options.style.sup());
-    var label2 = wrapFragment(buildGroup$1(group.label, newOptions, options), options);
-    label2.classes.push("cd-label-" + group.side);
-    label2.style.bottom = makeEm(0.8 - label2.depth);
-    label2.height = 0;
-    label2.depth = 0;
-    return label2;
+    var label = wrapFragment(buildGroup$1(group.label, newOptions, options), options);
+    label.classes.push("cd-label-" + group.side);
+    label.style.bottom = makeEm(0.8 - label.depth);
+    label.height = 0;
+    label.depth = 0;
+    return label;
   },
   mathmlBuilder(group, options) {
-    var label2 = new MathNode("mrow", [buildGroup2(group.label, options)]);
-    label2 = new MathNode("mpadded", [label2]);
-    label2.setAttribute("width", "0");
+    var label = new MathNode("mrow", [buildGroup2(group.label, options)]);
+    label = new MathNode("mpadded", [label]);
+    label.setAttribute("width", "0");
     if (group.side === "left") {
-      label2.setAttribute("lspace", "-1width");
+      label.setAttribute("lspace", "-1width");
     }
-    label2.setAttribute("voffset", "0.7em");
-    label2 = new MathNode("mstyle", [label2]);
-    label2.setAttribute("displaystyle", "false");
-    label2.setAttribute("scriptlevel", "1");
-    return label2;
+    label.setAttribute("voffset", "0.7em");
+    label = new MathNode("mstyle", [label]);
+    label.setAttribute("displaystyle", "false");
+    label.setAttribute("scriptlevel", "1");
+    return label;
   }
 });
 defineFunction({
@@ -62958,16 +63098,16 @@ defineFunction({
 });
 var htmlBuilder$7 = (group, options) => {
   var inner2 = wrapFragment(buildGroup$1(group.body, options), options);
-  var label2 = group.label.slice(1);
+  var label = group.label.slice(1);
   var scale2 = options.sizeMultiplier;
   var img;
   var imgShift;
   var isSingleChar = isCharacterBox(group.body);
-  if (label2 === "sout") {
+  if (label === "sout") {
     img = makeSpan(["katex-stretchy", "katex-sout"]);
     img.height = options.fontMetrics().defaultRuleThickness / scale2;
     imgShift = -0.5 * options.fontMetrics().xHeight;
-  } else if (label2 === "phase") {
+  } else if (label === "phase") {
     var lineWeight = calculateSize({
       number: 0.6,
       unit: "pt"
@@ -62992,11 +63132,11 @@ var htmlBuilder$7 = (group, options) => {
     img.style.height = makeEm(angleHeight);
     imgShift = inner2.depth + lineWeight + clearance;
   } else {
-    if (/cancel/.test(label2)) {
+    if (/cancel/.test(label)) {
       if (!isSingleChar) {
         inner2.classes.push("cancel-pad");
       }
-    } else if (label2 === "angl") {
+    } else if (label === "angl") {
       inner2.classes.push("anglpad");
     } else {
       inner2.classes.push("boxpad");
@@ -63004,15 +63144,15 @@ var htmlBuilder$7 = (group, options) => {
     var topPad;
     var bottomPad;
     var ruleThickness = 0;
-    if (/box/.test(label2)) {
+    if (/box/.test(label)) {
       ruleThickness = Math.max(
         options.fontMetrics().fboxrule,
         // default
         options.minRuleThickness
       );
-      topPad = options.fontMetrics().fboxsep + (label2 === "colorbox" ? 0 : ruleThickness);
+      topPad = options.fontMetrics().fboxsep + (label === "colorbox" ? 0 : ruleThickness);
       bottomPad = topPad;
-    } else if (label2 === "angl") {
+    } else if (label === "angl") {
       ruleThickness = Math.max(options.fontMetrics().defaultRuleThickness, options.minRuleThickness);
       topPad = 4 * ruleThickness;
       bottomPad = Math.max(0, 0.25 - inner2.depth);
@@ -63020,11 +63160,11 @@ var htmlBuilder$7 = (group, options) => {
       topPad = isSingleChar ? 0.2 : 0;
       bottomPad = topPad;
     }
-    img = stretchyEnclose(inner2, label2, topPad, bottomPad, options);
-    if (/fbox|boxed|fcolorbox/.test(label2)) {
+    img = stretchyEnclose(inner2, label, topPad, bottomPad, options);
+    if (/fbox|boxed|fcolorbox/.test(label)) {
       img.style.borderStyle = "solid";
       img.style.borderWidth = makeEm(ruleThickness);
-    } else if (label2 === "angl" && ruleThickness !== 0.049) {
+    } else if (label === "angl" && ruleThickness !== 0.049) {
       img.style.borderTopWidth = makeEm(ruleThickness);
       img.style.borderRightWidth = makeEm(ruleThickness);
     }
@@ -63055,7 +63195,7 @@ var htmlBuilder$7 = (group, options) => {
       ]
     });
   } else {
-    var classes = /cancel|phase/.test(label2) ? ["svg-align"] : [];
+    var classes = /cancel|phase/.test(label) ? ["svg-align"] : [];
     vlist = makeVList({
       positionType: "individualShift",
       children: [
@@ -63074,11 +63214,11 @@ var htmlBuilder$7 = (group, options) => {
       ]
     });
   }
-  if (/cancel/.test(label2)) {
+  if (/cancel/.test(label)) {
     vlist.height = inner2.height;
     vlist.depth = inner2.depth;
   }
-  if (/cancel/.test(label2) && !isSingleChar) {
+  if (/cancel/.test(label) && !isSingleChar) {
     return makeSpan(["mord", "cancel-lap"], [vlist], options);
   } else {
     return makeSpan(["mord"], [vlist], options);
@@ -70174,7 +70314,7 @@ function compileFunctionPlot(base, content, role, placement, plan, path2) {
   const expressions = rawExpressions.map((expression2, index) => safeFunctionExpression(expression2, "", expressionVariables, `${path2}.expressions[${index}]`));
   const expression = expressions[0];
   if (!expression) fail2("LESSON_PLAN_CAPABILITY_PARAMETER", `${path2}.expressions`, "at least one function expression is required");
-  const curveLabels = input.curve_labels === void 0 ? [] : optionalStringArray(input.curve_labels, [], `${path2}.curve_labels`).map((label2) => namedNumbers(label2, plan));
+  const curveLabels = input.curve_labels === void 0 ? [] : optionalStringArray(input.curve_labels, [], `${path2}.curve_labels`).map((label) => namedNumbers(label, plan));
   if (curveLabels.length > 0 && curveLabels.length !== expressions.length) curveLabels.length = 0;
   const sampleNumbers = plotSampleNumbers(input);
   const number = sampleNumbers[0];
@@ -71118,8 +71258,8 @@ function compileNumberLineSolution(base, content, role, placement, plan, path2) 
   return { ...builtVisual(built), parts: new Map(Object.entries({ ...built.parts, primary_control: built.parts.set })) };
 }
 var nameOf3 = (definition, value2) => {
-  const label2 = definition.label?.trim();
-  return label2 && Number(label2) !== value2 ? label2 : void 0;
+  const label = definition.label?.trim();
+  return label && Number(label) !== value2 ? label : void 0;
 };
 var ROUNDING_PLACES = { hundreds: 100, tens: 10, ones: 1, tenths: 0.1, hundredths: 0.01 };
 function roundingTicks(value2, unit5) {
@@ -71525,7 +71665,7 @@ function compileBaseTenTrade(base, content, role, placement, plan, path2) {
           if (trades > 0 && !shown.has(place5) && actions.length + 9 + quick(index) <= room2) {
             shown.add(place5);
             trades -= 1;
-            for (let tap5 = 0; tap5 < 10; tap5 += 1) actions.push({ do: "tap", target: base, tap: "gather", at: at3 });
+            for (let tap7 = 0; tap7 < 10; tap7 += 1) actions.push({ do: "tap", target: base, tap: "gather", at: at3 });
             actions.push({ do: "tap", target: base, tap: "make", at: at3 });
           }
           for (; trades > 0; trades -= 1) {
@@ -72172,7 +72312,7 @@ function compileProcessDiagram(base, content, role, placement, plan, path2) {
     role,
     place: placement,
     title: optionalText(input.title, compileText(plan, "\u8FC7\u7A0B\u56FE"), `${path2}.title`),
-    steps: steps2.map((label2) => ({ label: label2 })),
+    steps: steps2.map((label) => ({ label })),
     link_label: compileText(plan, "\u4E0B\u4E00\u6B65")
   });
   return { actions: built.actions, whole: built.whole, parts: new Map(Object.entries(built.parts)) };
@@ -75192,7 +75332,7 @@ function compileMathAnnotations(plan, steps2, adjust) {
       }
       return { alias, text: target2.text, nth, key: written2.key };
     };
-    const label2 = (value2, what) => {
+    const label = (value2, what) => {
       if (typeof value2 !== "string" || !value2.trim()) return {};
       if ([...value2].length > MATH_LABEL_MAX) {
         adjust({ section: sectionNumber, reason: "mark_label_left_out", detail: `${place5}: ${what}'s label ${JSON.stringify(value2)} is longer than ${MATH_LABEL_MAX} characters; drawn without it` });
@@ -75209,7 +75349,7 @@ function compileMathAnnotations(plan, steps2, adjust) {
         adjust({ section: sectionNumber, reason: resolved.reason, detail: `${place5}: ${what} (${JSON.stringify(mark.text)} on ${mark.line}) left out: ${resolved.why}` });
         return;
       }
-      beat.actions.push({ do: "mark", target: target(resolved), style: mark.style, ...label2(mark.label, what), when: when([resolved.key]) });
+      beat.actions.push({ do: "mark", target: target(resolved), style: mark.style, ...label(mark.label, what), when: when([resolved.key]) });
     });
     links.forEach((link, index) => {
       const what = `math_links[${index}]`;
@@ -75220,7 +75360,7 @@ function compileMathAnnotations(plan, steps2, adjust) {
         adjust({ section: sectionNumber, reason: end2.reason, detail: `${place5}: ${what} left out: its ${side} end: ${end2.why}` });
         return;
       }
-      beat.actions.push({ do: "link", from: target(from), to: target(to), ...label2(link.label, what), when: when([from.key, to.key]) });
+      beat.actions.push({ do: "link", from: target(from), to: target(to), ...label(link.label, what), when: when([from.key, to.key]) });
     });
   }));
 }
@@ -75242,7 +75382,7 @@ function settleModelMathAnnotations(moment, actions, path2, record11) {
     if (ignored.length) record11({ reason: "mark_field_ignored", detail: `${at3}: ${ignored.join(", ")} not read` });
     return { line: line.trim(), text: text8, ...nth === void 0 ? {} : { nth } };
   };
-  const label2 = (entry, at3) => {
+  const label = (entry, at3) => {
     if (entry.label === void 0) return {};
     if (typeof entry.label === "string" && entry.label.trim()) return { label: entry.label };
     record11({ reason: "mark_label_left_out", detail: `${at3}.label: ${JSON.stringify(entry.label)} is no words; drawn without it` });
@@ -75265,14 +75405,14 @@ function settleModelMathAnnotations(moment, actions, path2, record11) {
     const settled = target({ line: entry.line, text: entry.text, ...entry.nth === void 0 ? {} : { nth: entry.nth } }, at3);
     const ignored = Object.keys(entry).filter((key) => !["line", "text", "nth", "style", "label"].includes(key));
     if (settled && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at3}: ${ignored.join(", ")} not read` });
-    return settled && { ...settled, style: entry.style, ...label2(entry, at3) };
+    return settled && { ...settled, style: entry.style, ...label(entry, at3) };
   });
   const links = read8("math_links", (entry, at3) => {
     const from = target(entry.from, `${at3}.from`);
     const to = from && target(entry.to, `${at3}.to`);
     const ignored = Object.keys(entry).filter((key) => !["from", "to", "label"].includes(key));
     if (to && ignored.length) record11({ reason: "mark_field_ignored", detail: `${at3}: ${ignored.join(", ")} not read` });
-    return from && to ? { from, to, ...label2(entry, at3) } : void 0;
+    return from && to ? { from, to, ...label(entry, at3) } : void 0;
   });
   return { ...marks2 ? { math_marks: marks2 } : {}, ...links ? { math_links: links } : {} };
 }
@@ -75547,10 +75687,10 @@ function normalizeProgramOwnedNumberRanges(plan) {
       );
       if (activity.value !== original) {
         const value2 = Number(activity.value.toPrecision(12));
-        const label2 = definition.label?.trim() || compileText(plan, "\u6570\u503C");
+        const label = definition.label?.trim() || compileText(plan, "\u6570\u503C");
         const unit5 = definition.unit?.trim();
-        activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label2, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
-        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label2, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
+        activity.prompt = compileText(plan, "\u76EE\u6807\uFF1A{{v0}}\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
+        activity.success_message = compileText(plan, "\u5B8C\u6210\uFF0C{{v0}}\u73B0\u5728\u662F {{v1}}{{v2}}\u3002", { v0: label, v1: value2, v2: unit5 ? ` ${unit5}` : "" });
       }
     }
   }
@@ -75610,13 +75750,13 @@ function standInRows(content) {
   const parameters3 = content.parameters ?? {};
   return rowParameters.flatMap((name) => (Array.isArray(parameters3[name]) ? parameters3[name] : []).flatMap((row, index) => {
     if (!row || typeof row !== "object") return [];
-    const { numerator, denominator, label: label2 } = row;
-    if (typeof label2 !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
-    const { values, approximate: approximate2 } = writtenFractionValues(label2);
+    const { numerator, denominator, label } = row;
+    if (typeof label !== "string" || typeof numerator !== "number" || typeof denominator !== "number" || denominator <= 0) return [];
+    const { values, approximate: approximate2 } = writtenFractionValues(label);
     const own2 = (value2) => Math.abs(value2 - numerator / denominator) < 1e-12;
     const others = values.filter((each) => !own2(each.value));
     if (!others.length || others.length < values.length && !approximate2) return [];
-    return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label2)} (${others.map((each) => each.text).join(", ")})`];
+    return [`${name}[${index}] is ${numerator}/${denominator}, labelled ${JSON.stringify(label)} (${others.map((each) => each.text).join(", ")})`];
   }));
 }
 var NOT_A_CONCLUSION_ROLES = /* @__PURE__ */ new Set(["wrong_attempt", "counterexample", "practice", "question"]);
@@ -76367,7 +76507,8 @@ function compileLessonPlan(value2, options = {}) {
         let target = value3;
         const term = routeBTargetTerm(entry.capability, activity.parameter);
         if (term) {
-          const stated = activity[term];
+          const writtenTerm = activity[term];
+          const stated = writtenTerm === void 0 ? routeBImpliedTargetTerm(entry.capability, term, start) : writtenTerm;
           const definition = routeBDefinition(entry.capability);
           const shown = start.args[term] ?? definition.signature.find((parameter) => parameter.name === term)?.default;
           if (typeof stated !== "string") {
@@ -76481,10 +76622,10 @@ function compileLessonPlan(value2, options = {}) {
           droppedPraise = { section: sectionOffset + 1, kind: "success_message_removed", reason: "praise_states_false", task: taskAlias, detail: `${taskAlias} (${activityPath}.success_message): ${falseClaim}` };
           praise = void 0;
         }
-        const { success_message: _onTheTap, ...tap5 } = common2;
+        const { success_message: _onTheTap, ...tap7 } = common2;
         const rows = own2.then ?? [];
         const ended = (step) => praise ? { ...step, success_message: praise } : step;
-        addTask(rows.length ? { ...tap5, ...own2.task } : ended({ ...tap5, ...own2.task }), droppedPraise);
+        addTask(rows.length ? { ...tap7, ...own2.task } : ended({ ...tap7, ...own2.task }), droppedPraise);
         rows.forEach((extra2, index) => {
           const row = {
             as: `${taskAlias}-${index + 2}`,
@@ -78707,18 +78848,18 @@ function cameraObservation(value2) {
   }
   return { readability, observed_content: observedContent, uncertainties };
 }
-function positiveInteger(value2, fallback, label2) {
+function positiveInteger(value2, fallback, label) {
   const result = value2 ?? fallback;
-  if (!Number.isInteger(result) || result < 1) throw new Error(`${label2} must be a positive integer`);
+  if (!Number.isInteger(result) || result < 1) throw new Error(`${label} must be a positive integer`);
   return result;
 }
-function parseModelJson(raw, label2) {
+function parseModelJson(raw, label) {
   try {
     return JSON.parse(raw);
   } catch (error) {
     throw new LessonPlanError(
       "LESSON_PLAN_MODEL_JSON",
-      `$${label2}`,
+      `$${label}`,
       error instanceof Error ? error.message : "model output is not JSON"
     );
   }
@@ -83003,6 +83144,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
           component: ROUTE_B_NAMES[each.component] ?? each.component,
           now: routeBArgsNow(each.component, each.args),
           ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {},
+          ...routeBPracticeGuide(each.component, each.args),
           ...routeBOpeningRange(each.component) ?? {},
           // This request's typed questions can name a card's answer (owner 2026-12-15, A): each answer with that value.
           ...routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component, position) } : {}
@@ -83127,6 +83269,7 @@ async function generateLessonPlanWithModel(model, input, options = {}) {
         component: ROUTE_B_NAMES[each.component] ?? each.component,
         now: routeBArgsNow(each.component, each.args),
         ...Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {},
+        ...routeBPracticeGuide(each.component, each.args),
         ...routeBOpeningRange(each.component) ?? {},
         ...routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component) } : {}
       }] : [];

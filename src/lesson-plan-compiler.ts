@@ -2,7 +2,7 @@ import { compileText, setLessonTextLanguage } from "./lesson-text.js";
 import { settleBoardMath, settleInlineMath, type MathAdjustment } from "./math-check.js";
 import { CompiledVisualRegistry, type CompiledVisual } from "./compiled-visual-reuse.js";
 import { callComponent, checkComponentTarget, componentAnswerStart, componentPracticeStart, componentSignature, planLessonSet, type ComponentCardState, type JsonObject, type PracticeOpening, type PracticeStep } from "octos-lesson-language";
-import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBLiveSets, routeBParameterType, ROUTE_B_OPENING_STEP, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_SET_FIRST, ROUTE_B_VALUE_FIELDS, isRouteBCapability, routeBWrittenAt, routeBWrittenValue, routeBTargetTerm, routeBImpliedTargetTerm, setFirstOrder, routeBAnswerFacts, routeBAnswerSwitches, routeBCardFacts, routeBDefinition, routeBLearnerRange, routeBLiveSets, routeBParameterType, ROUTE_B_OPENING_STEP, type RouteBComponent } from "./plugins/route-b.js";
 import { applyLessonOpeningPolicy, type LessonOpeningPolicy, compileMathExpression, GEOMETRY_PART_FIELDS, normalizeAuthoringLesson, reduceCanonicalEvents, validateAuthoringLesson, validateAuthoringSchema, type AuthoringAction, type AuthoringLesson, type ResourceContext } from "octos-lesson-language";
 import { LESSON_PLAN_CAPABILITY_REGISTRY, LESSON_PLAN_CARD_LIMIT, LessonPlanError, writtenFractionValues, cardPracticeFields, countRange, isNumberLineCapability, recipeCardMoves, recipeDeclares, LESSON_PLAN_CAPABILITY_NUMBER_LIMITS, numericAnswerTolerance, roundingPlaces, roundingTolerance, resolveLessonPlan, type LessonPlan, type LessonPlanBoardContent, type LessonPlanBoardKind, type LessonPlanHostReference, type LessonPlanVisualContent, type ResolveLessonPlanOptions, type ResolvedLessonPlan, type ResolvedLessonPlanReference } from "./lesson-plan.js";
 import { fail, pad, variableAlias, parameters, optionalNumber, assertRange, safeFunctionExpression, mathExpressionToOll, place, includeWrittenCardsInFocus, namedNumbers, actionWhen } from "./recipe-kit.js";
@@ -1440,7 +1440,8 @@ export function compileLessonPlan(value: unknown, options: CompileLessonPlanOpti
         let target = value;
         const term = routeBTargetTerm(entry.capability, activity.parameter);
         if (term) {
-          const stated = (activity as unknown as Record<string, unknown>)[term];
+          const writtenTerm = (activity as unknown as Record<string, unknown>)[term];
+          const stated = writtenTerm === undefined ? routeBImpliedTargetTerm(entry.capability, term, start) : writtenTerm;
           const definition = routeBDefinition(entry.capability);
           const shown = start.args[term] ?? definition.signature.find((parameter) => parameter.name === term)?.default;
           if (typeof stated !== "string") { leaveOut("component_target_term", `a target on '${activity.parameter}' of ${ROUTE_B_NAMES[entry.capability]} states in '${term}' what its number counts`); return; }

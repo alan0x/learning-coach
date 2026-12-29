@@ -93,8 +93,10 @@ const keyedReply = (component, args) => ({
 // --- Later sections: every adjustable parameter of each component -------------------------------------------------------
 const LATER = [
   { name: "fraction_parts", component: FP, args: { numerator: 3, denominator: 4 }, first: [["split", 2]], later: [["numerator", 2], ["denominator", 6], ["as_mixed", true], ["reveal", false]] },
-  { name: "fraction_strips", component: FS, args: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }] }, first: [["common_unit", true]], later: [["strips.r1.numerator", 2], ["strips.r1.denominator", 4], ["strips.r2.numerator", 2], ["strips.r2.denominator", 6], ["reveal", false]] },
-  { name: "hundred_grid", component: HG, args: { shaded: 3, unit: "tenths" }, first: [["show_percent", true], ["unit", "hundredths"]], later: [["shaded", 60], ["show_fraction", false], ["show_decimal", false]] },
+  { name: "fraction_strips", component: FS, args: { strips: [{ numerator: 1, denominator: 2 }, { numerator: 1, denominator: 3 }] }, first: [["common_unit", true]], later: [["strips.r1.numerator", 2], ["strips.r1.denominator", 4], ["strips.r2.numerator", 2], ["strips.r2.denominator", 6], ["reveal", false], ["aligned", true]] },
+  { name: "hundred_grid", component: HG, args: { shaded: 3, unit: "tenths" }, first: [["show_percent", true], ["unit", "hundredths"]], later: [["shaded", 60], ["show_fraction", false], ["show_decimal", false], ["reveal", false]] },
+  // The area card (OLL decision 0049): 1 dm² filled by columns, its answer held back, then the larger units.
+  { name: "hundred_grid_area", component: HG, args: { shaded: 0, area: "square_decimeter" }, first: [["shaded", 30]], later: [["reveal", false], ["shaded", 100], ["area", "square_meter"]] },
 ];
 const adjustable = (component) => parameterSets(definitionOf(component))[0].parameters
   .flatMap((parameter) => parameter.type === "rows"
@@ -332,7 +334,7 @@ test("every argument combination of each signature compiles as written, or is re
   assert.match(TABLE["hundred_grid:unit_tenths"].rejected[0].message, /at most 20 \(two wholes\)/u);
   // The table's size, per component: a change to a signature changes it, and this line says so.
   assert.deepEqual(Object.fromEntries(NEW.map((component) => [featureOf(component), SINGLE.filter((row) => row.component === component).length])),
-    { fraction_parts: 23, fraction_strips: 16, hundred_grid: 17 });
+    { fraction_parts: 23, fraction_strips: 17, hundred_grid: 21 });
 });
 
 test("every combination of the table under Ajv, against its own request's schema and the keyed one beside the bar chart", () => {
@@ -378,7 +380,8 @@ test("a later section sets every adjustable parameter, and is told each card's c
     });
     assert.deepEqual(row.adjustments.map(({ kind, detail }) => [kind, detail.match(/: ([a-z_.0-9]+) = /u)?.[1]]), noChange.map((parameter) => ["component_set_no_change", parameter]), name);
     assert.deepEqual(row.sets.map(({ target }) => target), [...first, ...later].map(([parameter]) => parameter), name);
-    const targets = new Set([...first, ...later].map(([parameter]) => parameter.replace(/\.r\d+\./u, ".")));
+    // Every row of the component counts: an area card and one of tenths are two cards.
+    const targets = new Set(LATER.filter((other) => other.component === component).flatMap((other) => [...other.first, ...other.later]).map(([parameter]) => parameter.replace(/\.r\d+\./u, ".")));
     assert.deepEqual(adjustable(component).filter((parameter) => !targets.has(parameter)), [], name);
     let card = callComponent({ component, args });
     for (const [parameter, value] of first) card = planLessonSet(definitionOf(component), card, parameter, value).card;
@@ -456,6 +459,11 @@ test("the guides state what share, unit_bars, fraction_parts, fraction_strips an
   // Owner 2026-12-08: share's groups-of-one route (any k of n as written); a grid target names its number and unit together.
   assert.match(guide(SH), /by 写 group_size、count 写 1，每组一个（最多 144 个）/u);
   assert.match(guide(HG), /这个目标由 number 和 unit 一起写出/u);
+  // OLL decision 0049: the area units and the held-back answer, the strips pushed together, two strips in the lesson's order.
+  assert.match(guide(HG), /area 只在讲面积单位的课里写.*square_decimeter 时整个正方形是 1 平方分米、每个小格是 1 平方厘米/u);
+  assert.match(guide(HG), /先写 reveal 关上，再写新的 shaded/u);
+  assert.match(guide(HG), /area .*shaded .*unit: "hundredths"/u);
+  assert.match(guide(FS), /两条时照课的顺序（如 1\/2 > 1\/4）.*aligned 时各条贴在一起/u);
   assert.match(guide(HG), /只换 unit 时量不变，所以量在新单位里不是整数时不能只换 unit（35 小格是 3.5 列，不能只换成十分之一），同一时刻写出新单位里的 shaded 就能换/u);
 });
 
@@ -506,6 +514,22 @@ test("option A in a one-section lesson: the practice request after the lesson of
   const none = TABLE["practice_unit:one_section_no_unit"];
   assert.deepEqual(none.final_tasks, []);
   assert.deepEqual(none.adjustments.map(({ kind, reason }) => `${kind}:${reason}`), ["activity_removed:component_target_term"]);
+});
+
+test("area grids count shaded cells in hundredths even when both practice targets omit unit", () => {
+  const rows = runScenarios(["square_decimeter", "square_meter"].map((area) => ({
+    name: area, keep_requests: true, offered: [HG], replies: {
+      bootstrap: [{ outline: outline([{ feature: "hundred_grid" }], 1), first_section: {
+        moments: [moment("Count the squares.", { visual_creates: [create(1, written(HG, { shaded: 0, area }))] })],
+      } }],
+      section_1: [{ answer_activities: [], component_activities: [30, 70].map((n) => ({ ...set(1, "shaded", n), goal: `Shade ${n} cells.` })) }],
+    },
+  })));
+  for (const row of Object.values(rows)) {
+    assert.deepEqual(row.final_tasks.map(({ completion }) => [completion.parameter, completion.value]), [["shaded", 30], ["shaded", 70]]);
+    assert.deepEqual(row.adjustments, []);
+    assert.match(row.requests[1].prompt.component_cards[0].practice_guide, /shaded .*unit: "hundredths"/u);
+  }
 });
 
 test("a practice target past the card's locked size is no task: the learner could never reach it", () => {
