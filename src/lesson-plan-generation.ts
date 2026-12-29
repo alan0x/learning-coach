@@ -82,7 +82,7 @@ import {
 import { completedJsonObjectProperty } from "./json-stream.js";
 import { MATH_LINE_HANDLES, mathLineHandles, settleModelMathAnnotations } from "./math-annotations.js";
 import { promptSlot } from "./plugins/index.js";
-import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswers, routeBCardAnswerValue, routeBOpeningRange, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
+import { ROUTE_B_NAMES, ROUTE_B_NO_CARD_ANSWER, ROUTE_B_PRACTICE, ROUTE_B_SETS, ROUTE_B_SET_FIRST, routeBAnswerFacts, routeBAnswerOpeningAddresses, routeBAnswers, routeBCardAnswerValue, routeBOpeningRange, routeBPracticeGuide, ROUTE_B_TARGET_TERM_NAMES, ROUTE_B_VALUE_FIELD_NAMES, isRouteBCapability, routeBArgsNow, routeBRequiredBeyondSchema, routeBTakesNumberText, routeBTakesNumberWords, routeBTakesTimeText, routeBEarlierFieldsOfSet, routeBRequiredParameters, routeBTargetTerms, type RouteBComponent } from "./plugins/route-b.js";
 import { SECTION_FACTS, type SectionFactsInput } from "./plugins/section-facts.js";
 import { RECIPE_HOOKS, PLUGIN_HOOKS, type RecipeHooks } from "./plugins/hooks.js";
 
@@ -6122,6 +6122,7 @@ export async function generateLessonPlanWithModel(
           && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
         return position ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
           ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}),
+          ...routeBPracticeGuide(each.component, each.args),
           ...(routeBOpeningRange(each.component) ?? {}),
           // This request's typed questions can name a card's answer (owner 2026-12-15, A): each answer with that value.
           ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component, position) } : {}) }] : [];
@@ -6243,6 +6244,7 @@ export async function generateLessonPlanWithModel(
         && visual.create_section === each.card.section && visual.reusable_item === each.card.item) + 1;
       return unoffered.includes(position) ? [{ course_visual: position, component: ROUTE_B_NAMES[each.component as RouteBComponent] ?? each.component, now: routeBArgsNow(each.component, each.args),
         ...(Object.keys(each.learner_range ?? {}).length ? { learner_range: each.learner_range } : {}),
+        ...routeBPracticeGuide(each.component, each.args),
         ...(routeBOpeningRange(each.component) ?? {}),
           ...(routeBAnswers(each.component).length ? { answers: routeBAnswers(each.component) } : {}) }] : [];
     });
