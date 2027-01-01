@@ -13862,7 +13862,9 @@ var PART_WHOLE_COMPONENT = {
   settle: settle8,
   limits: limits8,
   derive: (args) => derivePartWhole(args),
-  facts: facts7
+  facts: facts7,
+  // Only a `reveal` the lesson wrote: left out (its default is off), the card asks nothing and stays the learner's.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/compare-bars-component.js
@@ -14126,7 +14128,9 @@ var UNIT_BARS_COMPONENT = {
   dependents,
   limits: limits10,
   derive: (args, frame) => deriveUnitBars(args, frame),
-  facts: facts9
+  facts: facts9,
+  // Only a `reveal` the lesson wrote: left out (its default is off), the card asks nothing and stays the learner's.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/ratio-table-component.js
@@ -14336,7 +14340,9 @@ var RATIO_TABLE_COMPONENT = {
   unset: (args, address) => address.parameter.name === "shown" ? valuesOf2(args).length : void 0,
   limits: limits11,
   derive: (args, frame) => deriveRatioTable(args, frame),
-  facts: facts10
+  facts: facts10,
+  // The worked-out cells; the factors beside them give them away too, by a switch, which has no readout.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/equal-groups-component.js
@@ -15667,7 +15673,9 @@ var NUMBER_LINE_STEPS_COMPONENT = {
     read: (args, fail4, at3) => readLineNumbers(args, ["start", "end", "moves.by"], fail4, at3),
     text: addressText
   },
-  facts: facts16
+  facts: facts16,
+  // The unknown has no slider; `shown` would write the sum up to each landing.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-skips-component.js
@@ -15872,7 +15880,9 @@ var NUMBER_LINE_SKIPS_COMPONENT = {
     read: (args, fail4, at3) => readLineNumbers(args, ["start", "size", "end"], fail4, at3),
     text: addressText
   },
-  facts: facts17
+  facts: facts17,
+  // The unknown has no slider; the jumps stay drawn, to count.
+  withholds: (args) => args.reveal === false ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-points-component.js
@@ -16065,7 +16075,9 @@ var NUMBER_LINE_POINTS_COMPONENT = {
     read: (args, fail4, at3) => readRowNumbers(args, "values", "value", fail4, at3),
     text: addressText
   },
-  facts: facts18
+  facts: facts18,
+  // Points alone (`show` none) hold nothing back: `reveal` writes nothing there, and the learner may move them.
+  withholds: (args) => args.reveal === false && ["order", "gaps", "from_zero"].includes(String(args.show)) ? [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/number-line-names-component.js
@@ -18245,7 +18257,9 @@ var PROTRACTOR_COMPONENT = {
     text: (args, path2) => path2 === "angle" || path2 === "arm" ? degreeText(degreesOf(args[path2] ?? 0)) : void 0
   },
   facts: facts25,
-  valueText: valueText5
+  valueText: valueText5,
+  // Reading the protractor is `measure`'s question, and the slider stands at the answer; turning the arm is `draw`'s.
+  withholds: (args) => args.reveal === false && questionOf5(args) === "measure" ? ["angle"] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/algebra-terms.js
@@ -19156,7 +19170,9 @@ var AREA_MODEL_COMPONENT = {
   derive: (args, frame) => deriveAreaModel(args, frame),
   written: { read: read6, text: writtenAt },
   facts: facts26,
-  valueText: valueText6
+  valueText: valueText6,
+  // A quotient's strips and remainder are the answer, so how many cells there are ("0 / 2") is held back with them.
+  withholds: (args) => args.reveal === false ? args.question === "side" ? ["cells"] : [] : void 0
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/algebra-tiles-component.js
@@ -20461,7 +20477,13 @@ var BALANCE_COMPONENT = {
   written: { read: read7, text: writtenText2 },
   facts: facts29,
   tap: tap5,
-  valueText: valueText9
+  valueText: valueText9,
+  // Only solve has steps that write the solution. The runtime keeps the previous step's lock during the animation.
+  withholds(args) {
+    if (args.reveal !== false || questionOf9(args) !== "solve")
+      return void 0;
+    return int(args.step) < balanceStepList(args).length - 1 ? [] : void 0;
+  }
 };
 
 // node_modules/octos-lesson-language/dist/packages/plugin-math/src/chance-component.js
@@ -23288,19 +23310,20 @@ function planLessonSet(definition, card, path2, value2, fail4 = throwing) {
   if (!parameterApplies(definition, card.args, address.parameter))
     fail4("target", writtenOnlyWhenText(address.parameter));
   checkValue(address.row?.field ?? address.parameter, value2, "value", fail4);
+  const apply = (args) => dependentsOf(definition, withWritten(definition, args, address, value2, fail4), path2, args);
+  const lessonArgs = apply(card.lesson_args).args;
   let start = card.args;
-  let followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path2, start);
+  let followed = apply(start);
   let reset2 = [];
-  if (card.moved.length && definition.valid(followed.args) !== true) {
+  if (card.moved.length && (definition.withholds?.(lessonArgs) !== void 0 || definition.valid(followed.args) !== true)) {
     reset2 = [...card.moved];
     start = card.lesson_args;
-    followed = dependentsOf(definition, withWritten(definition, start, address, value2, fail4), path2, start);
+    followed = apply(start);
   }
   const end = followed.args;
   const verdict = definition.valid(end);
   if (verdict !== true)
     fail4("value", verdict.reason);
-  const lessonArgs = dependentsOf(definition, withWritten(definition, card.lesson_args, address, value2, fail4), path2, card.lesson_args).args;
   const settled = definition.settle(end, card.frame, lessonArgs);
   const frame = settled.frame, records = [...followed.records, ...settled.records];
   return {
