@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "acorn": "8.19.2",
-    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#3e8dfece828130ecdf71b10739a1953a3360c7a5",
+    "octos-lesson-language": "git+https://github.com/alan0x/octos-lesson-language.git#5f58223f28f439cd9be83b933a9bdccbef285383",
     "parse5": "8.1.1"
   },
   "devDependencies": {

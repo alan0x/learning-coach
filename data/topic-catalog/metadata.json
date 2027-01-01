@@ -6,17 +6,17 @@
   "enabled_subjects": [
     "Mathematics"
   ],
-  "catalog_sha256": "8eb349d45c8ce901f53027cb04a407c09bd0f4dfb718964412477be660f095a6",
-  "dependency_catalog_sha256": "d64c2d2f73efb9289ceccf9b18fdefb4f0a002e410a391a5237cddbf3565eea1",
-  "cluster_catalog_sha256": "ba3aaa3d2ebdfa1dd48622f726808b8a157d014bff4a579568b751c4d441f4c4",
+  "catalog_sha256": "cf70379f2eae8fe2abe6a14eaacb0ca91d4e0696595666a084bafd5f704bc955",
+  "dependency_catalog_sha256": "bfae5cd4b86f4bf6a168bae13ea576c20dfd0a69b2bcfa06f0ffa14573fa029b",
+  "cluster_catalog_sha256": "845e357c97954b8898d93b38fc9444cee9412a7a9b2cb78152964118882e9cde",
   "legacy_map_sha256": "636e3b4c74f27deca0dd6455fa2aa38ab44f454e85af9eebccd657f1bfd78e4e",
-  "topic_count": 825,
-  "enabled_topic_count": 245,
-  "subskill_count": 2711,
-  "dependency_count": 1596,
+  "topic_count": 832,
+  "enabled_topic_count": 252,
+  "subskill_count": 2816,
+  "dependency_count": 1610,
   "cluster_count": 103,
   "subjects": {
-    "Mathematics": 245,
+    "Mathematics": 252,
     "Chinese": 111,
     "English": 93,
     "Science": 50,
@@ -28,13 +28,13 @@
     "InformationTech": 30
   },
   "enabled_subjects_counts": {
-    "Mathematics": 245
+    "Mathematics": 252
   },
   "projection": "All subjects with bilingual topic details and subskills. Separate prerequisites, stage-domain summaries and legacy ID mappings. Learner names and prompts for enabled subjects only.",
   "license": "Octos Learn Native Curriculum Taxonomy (cn-k12-v1)",
-  "atlas_sha256": "c9c3eb94f56cc3eb6f43c88042caf4bbcdefae05250dcebbb0bb3452ba49eeb1",
-  "topic_names_zh_sha256": "51c37e4a21cda07fe2b32b607b2ad076371efd81ecf7799f57b8eb93124c2fb2",
-  "topic_prompts_zh_sha256": "850bb45f4d76b6ad79ef43b1b9f68a4b2eeec1fc1ea7a92192ba4c14e7dc8e6a",
-  "topic_names_en_sha256": "8dd4fbebb0513127fe5407c9988dde4e8d29b005d29efb00d4c9e9f7bb803b54",
-  "topic_prompts_en_sha256": "c5b6e302c4bcca23eb0870e310913ac158827f137b75823c989f776dc3536654"
+  "atlas_sha256": "dd1b06b9a6c5c2963cd25decd95a7e28aa5761f83368d2e95460c553bae28043",
+  "topic_names_zh_sha256": "df2c2e19d4eb68b9a2df2c489d5d1fdfb57aca994223bb68ed66701a0e71e136",
+  "topic_prompts_zh_sha256": "062dc50996c9472f45effff8cfc0e581905fda0e1a22b4104f1278d49f53b004",
+  "topic_names_en_sha256": "0a1e78804c7eb2612d29953a806b528d5e8e10382524d6fa65fdb3e3a2a413d9",
+  "topic_prompts_en_sha256": "3f95d7e17a603281b0d300b5719b228a32c606d5685b33989d391504645aa11b"
 }

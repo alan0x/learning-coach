@@ -26,6 +26,18 @@ const input = {
 test("Chinese and English curriculum terms rank the intended Mathematics topic first", () => {
   for (const [id, queries] of [
     [slope, ["斜率", "一次函数", "如何求斜率？", "slope of a line", "slope", "gradient", "两点作图", "Two point graphs"]],
+    ["cn:math:g1:additive-comparison", ["比较求差", "连续两问"]],
+    ["cn:math:g2:cardinal-directions", ["东南西北", "四个方向"]],
+    ["cn:math:g3:number-codes", ["数字编码", "用数字编码表示日期"]],
+    ["cn:math:g4:triangle-classification", ["三角形分类", "按边分类"]],
+    ["cn:math:g4:day-trip", ["旅游计划"]],
+    ["cn:math:g6:water-survey", ["节水方案"]],
+    ["cn:math:g6:lunch-survey", ["营养午餐", "读图比较营养午餐方案"]],
+    ["cn:math:g2:corners", ["两点之间线段最短", "用无刻度直尺和圆规作等长线段"]],
+    ["cn:math:g4:wide-product", ["计算器", "用计算器核查"]],
+    ["cn:math:g4:bar-charts", ["复式条形图"]],
+    ["cn:math:g5:polygon", ["平行四边形面积", "画对应高"]],
+    ["cn:math:g5:factors", ["最大公因数", "最小公倍数"]],
     ["cn:math:g5:sliding-curtain", ["拉窗帘"]],
     ["cn:math:g8:pythagorean-theorem", ["勾股定理"]],
     ["cn:math:g9:inscribed-angle", ["圆周角"]],
@@ -54,7 +66,7 @@ test("punctuation preserves phrase ranking and the minimum evidence for long Chi
 test("disabled subjects require an explicit search opt-in and remain ineligible for mapping", async () => {
   assert.deepEqual(catalog.enabledSubjects, new Set(["Mathematics"]));
   const { topics } = JSON.parse(await readFile(join(directory, "catalog.json"), "utf8"));
-  assert.equal(topics.filter(({ id }) => catalog.has(id)).length, 245);
+  assert.equal(topics.filter(({ id }) => catalog.has(id)).length, 252);
   for (const { id, subject } of topics) {
     assert.equal(catalog.isEnabled(id), subject === "Mathematics", id);
     assert.equal(catalog.has(id), catalog.isEnabled(id), id);
@@ -85,13 +97,13 @@ test("catalog loading requires known enabled subjects and checks the optional en
   for (const enabled_subjects of [undefined, null, [], "Mathematics", [42], [""], ["Mathematics", "Unknown"]]) {
     await assert.rejects(load({ enabled_subjects }), /Invalid enabled subjects/);
   }
-  for (const enabled_topic_count of [0, 244, "245", null]) {
+  for (const enabled_topic_count of [0, metadata.enabled_topic_count - 1, String(metadata.enabled_topic_count), null]) {
     await assert.rejects(load({ enabled_topic_count }), /Invalid enabled topic count/);
   }
   const physics = await load({ enabled_subjects: ["Physics"], enabled_topic_count: undefined });
   assert.equal(physics.has(ohm), true);
   assert.equal(physics.has(slope), false);
-  const both = await load({ enabled_subjects: ["Mathematics", "Physics"], enabled_topic_count: 322 });
+  const both = await load({ enabled_subjects: ["Mathematics", "Physics"], enabled_topic_count: metadata.subjects.Mathematics + metadata.subjects.Physics });
   assert.ok(both.has(slope) && both.has(ohm));
 });
 

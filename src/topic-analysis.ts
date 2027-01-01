@@ -41,7 +41,7 @@ interface CatalogTopic {
   grade?: number;
   stage?: string;
   keywords?: string[];
-  subskills?: Array<{ id: string; name: string; nameEn?: string }>;
+  subskills?: Array<{ id: string; name: string; nameEn?: string; focusTopicId?: string }>;
   description: string;
   evidence: string[];
 }
@@ -98,6 +98,11 @@ function indexField(value: string) {
 }
 
 function indexTopic(topic: CatalogTopic) {
+  // Keep historical IDs in the full catalog. Search and analysis use only
+  // the skills taught here, excluding references to another teaching unit.
+  if (topic.subskills?.some(skill => skill.focusTopicId)) {
+    topic = { ...topic, subskills: topic.subskills.filter(skill => !skill.focusTopicId) };
+  }
   const names = [topic.name, topic.nameEn ?? ""].map((name) => name.toLowerCase());
   const keywords = (topic.keywords ?? []).map((keyword) => keyword.toLowerCase());
   return {
